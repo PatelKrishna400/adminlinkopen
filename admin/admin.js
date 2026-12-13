@@ -674,41 +674,19 @@
         );
     }
 
-    // Image Manager (Firebase + Local Cache)
-    function updateImagePreview(url) {
-        const previewBox = document.getElementById('new-image-preview-box');
-        const previewImg = document.getElementById('new-image-preview');
-        if (!previewBox || !previewImg) return;
-        const clean = (url || '').trim();
-        if (clean && (/^https?:\/\//i.test(clean) || clean.startsWith('data:image/'))) {
-            previewImg.src = clean;
-            previewBox.classList.remove('hidden');
-        } else {
-            previewImg.removeAttribute('src');
-            previewBox.classList.add('hidden');
-        }
-    }
-
     function resetImageEditForm() {
         editingImageId = null;
-        const titleInput = document.getElementById('new-image-title');
         const urlInput = document.getElementById('new-image-url');
         const codeInput = document.getElementById('new-image-code');
-        const fileInput = document.getElementById('new-image-file');
-        const catSelect = document.getElementById('new-image-category');
         const headingEl = document.getElementById('image-form-heading');
         const submitBtn = document.getElementById('btn-add-image');
         const cancelBtn = document.getElementById('btn-cancel-edit-image');
 
-        if (titleInput) titleInput.value = '';
         if (urlInput) urlInput.value = '';
         if (codeInput) codeInput.value = '';
-        if (fileInput) fileInput.value = '';
-        if (catSelect) catSelect.value = 'banner';
         if (headingEl) headingEl.textContent = 'Add Image Task (Steps 2-4)';
-        if (submitBtn) submitBtn.textContent = 'Save Image';
+        if (submitBtn) submitBtn.textContent = 'Add Image Task';
         if (cancelBtn) cancelBtn.classList.add('hidden');
-        updateImagePreview('');
     }
 
     function startEditAdminImage(imgId) {
@@ -717,83 +695,36 @@
         if (!img) return;
 
         editingImageId = img.id;
-        const titleInput = document.getElementById('new-image-title');
         const urlInput = document.getElementById('new-image-url');
         const codeInput = document.getElementById('new-image-code');
-        const catSelect = document.getElementById('new-image-category');
         const headingEl = document.getElementById('image-form-heading');
         const submitBtn = document.getElementById('btn-add-image');
         const cancelBtn = document.getElementById('btn-cancel-edit-image');
+        const mainEl = document.getElementById('admin-main');
 
-        if (titleInput) titleInput.value = img.title;
-        if (urlInput) urlInput.value = img.url;
+        if (urlInput) urlInput.value = img.url || '';
         if (codeInput) codeInput.value = img.code || '';
-        if (catSelect) catSelect.value = img.category || 'banner';
-        if (headingEl) headingEl.textContent = 'Edit Image Task';
-        if (submitBtn) submitBtn.textContent = 'Update Image';
+        if (headingEl) headingEl.textContent = 'Edit Image Task (Steps 2-4)';
+        if (submitBtn) submitBtn.textContent = 'Update Image Task';
         if (cancelBtn) cancelBtn.classList.remove('hidden');
-        updateImagePreview(img.url);
+        if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'smooth' });
 
         renderAdminImages();
     }
 
-    function handleImageFileUpload(event) {
-        const file = event.target && event.target.files && event.target.files[0];
-        if (!file) return;
-        if (!file.type.startsWith('image/')) {
-            Shared.showToast('Please select a valid image file', 'error');
-            return;
-        }
-        const reader = new FileReader();
-        reader.onload = () => {
-            const img = new Image();
-            img.onload = () => {
-                const maxDim = 900;
-                let w = img.width;
-                let h = img.height;
-                if (w > maxDim || h > maxDim) {
-                    const ratio = Math.min(maxDim / w, maxDim / h);
-                    w = Math.round(w * ratio);
-                    h = Math.round(h * ratio);
-                }
-                const canvas = document.createElement('canvas');
-                canvas.width = w;
-                canvas.height = h;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, w, h);
-                const dataUrl = canvas.toDataURL('image/webp', 0.82);
-
-                const urlInput = document.getElementById('new-image-url');
-                const titleInput = document.getElementById('new-image-title');
-                if (urlInput) urlInput.value = dataUrl;
-                if (titleInput && !titleInput.value.trim()) {
-                    titleInput.value = file.name.replace(/\.[^.]+$/, '');
-                }
-                updateImagePreview(dataUrl);
-                Shared.showToast('Image loaded & optimized!', 'success');
-            };
-            img.src = reader.result;
-        };
-        reader.readAsDataURL(file);
-    }
-
     function addOrUpdateAdminImage() {
-        const titleInput = document.getElementById('new-image-title');
         const urlInput = document.getElementById('new-image-url');
         const codeInput = document.getElementById('new-image-code');
-        const catSelect = document.getElementById('new-image-category');
 
-        const title = (titleInput ? titleInput.value.trim() : '') || 'Image Task';
         const url = urlInput ? urlInput.value.trim() : '';
         const code = codeInput ? codeInput.value.trim() : '';
-        const category = catSelect ? catSelect.value : 'banner';
 
         if (!url || !code) {
-            Shared.showToast('Enter Image URL/Upload and Verify Code', 'error');
+            Shared.showToast('Fill URL and Verify Code', 'error');
             return;
         }
-        if (!Shared.isHttpUrl(url) && !url.startsWith('data:image/')) {
-            Shared.showToast('Provide a valid http(s) URL or upload an image', 'error');
+        if (!Shared.isHttpUrl(url)) {
+            Shared.showToast('URL must start with http:// or https://', 'error');
             return;
         }
 
@@ -810,20 +741,16 @@
             }
             targetImg = {
                 ...adminData.images[idx],
-                title,
                 url,
                 code,
-                category,
                 updatedAt: Date.now()
             };
             adminData.images[idx] = targetImg;
         } else {
             targetImg = {
                 id: `img_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                title,
                 url,
                 code,
-                category,
                 createdAt: Date.now(),
                 updatedAt: Date.now()
             };
@@ -831,11 +758,12 @@
             adminImagesPage = 1;
         }
 
+        adminData = Shared.saveAdminDataLocal(adminData);
         resetImageEditForm();
         renderAdminImages();
         persistAdminSync(
             () => Shared.saveImageToFirebase(targetImg),
-            wasEdit ? 'Image updated in Firebase!' : 'Image saved to Firebase!',
+            wasEdit ? 'Updated in Firebase!' : 'Saved to Firebase!',
             'Saved locally (Firebase write error)'
         );
     }
@@ -843,24 +771,13 @@
     function deleteAdminImage(imgId) {
         adminData.images = (adminData.images || []).filter(item => item.id !== imgId);
         if (editingImageId === imgId) resetImageEditForm();
+        adminData = Shared.saveAdminDataLocal(adminData);
         renderAdminImages();
         persistAdminSync(
             () => Shared.deleteImageFromFirebase(imgId),
-            'Image deleted from Firebase',
-            'Deleted locally (Firebase delete error)'
+            'Task removed',
+            'Removed locally (Firebase delete error)'
         );
-    }
-
-    function copyImageUrl(imgId) {
-        const img = (adminData.images || []).find(item => item.id === imgId);
-        if (!img || !img.url) return;
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-            navigator.clipboard.writeText(img.url).then(() => {
-                Shared.showToast('Image URL copied!', 'success');
-            }).catch(() => {
-                Shared.showToast('Copy failed', 'error');
-            });
-        }
     }
 
     function renderAdminImages() {
@@ -874,7 +791,7 @@
 
         listEl.innerHTML = '';
         if (!images.length) {
-            listEl.innerHTML = `<div class="glass-subcard rounded-xl p-3 text-center text-[11px] font-semibold text-slate-500">No images saved yet.</div>`;
+            listEl.innerHTML = `<div class="text-[11px] font-bold text-slate-400 text-center py-2">No image tasks yet. Add at least 3 image links &amp; codes above.</div>`;
             if (paginationEl) paginationEl.innerHTML = '';
             return;
         }
@@ -887,22 +804,15 @@
         pageItems.forEach(item => {
             const row = document.createElement('div');
             const isEditing = editingImageId === item.id;
-            row.className = `glass-subcard rounded-xl p-2 flex items-center justify-between gap-2.5 ${isEditing ? 'admin-edit-highlight' : ''}`;
+            row.className = `glass-subcard rounded-xl p-2 flex items-center justify-between gap-2 ${isEditing ? 'admin-edit-highlight' : ''}`;
             const safeId = Shared.escapeHtml(item.id);
-            const safeUrl = Shared.escapeHtml(item.url);
             row.innerHTML = `
-                <img src="${safeUrl}" alt="${Shared.escapeHtml(item.title)}" class="w-12 h-12 rounded-lg object-cover border border-orange-200 bg-white shrink-0" />
                 <div class="min-w-0 flex-1 leading-tight">
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-xs font-extrabold text-orange-600 truncate">${Shared.escapeHtml(item.code || item.title)}</span>
-                        <span class="glass-pill-orange px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase">${Shared.escapeHtml(item.category || 'banner')}</span>
-                    </div>
-                    <div class="text-[10px] font-medium text-slate-600 truncate mt-0.5">${safeUrl.startsWith('data:') ? 'Uploaded Image (Base64)' : safeUrl}</div>
+                    <div class="text-xs font-extrabold text-orange-600 truncate">${Shared.escapeHtml(item.code || '')}</div>
+                    <div class="text-[10px] font-medium text-slate-600 truncate">${Shared.escapeHtml(item.url)}</div>
+                    <div class="text-[9px] font-bold text-slate-500 mt-0.5">Random Image</div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" data-copy-image="${safeId}" title="Copy URL" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 w-7 h-7 rounded-lg flex items-center justify-center">
-                        <i class="fa-solid fa-copy text-[10px]"></i>
-                    </button>
                     <button type="button" data-edit-image="${safeId}" title="Edit Image" class="glass-btn glass-btn-green bg-green-600 text-white w-7 h-7 rounded-lg flex items-center justify-center">
                         <i class="fa-solid fa-pen-to-square text-[10px]"></i>
                     </button>
@@ -950,8 +860,6 @@
         const monetagZoneInput = document.getElementById('monetag-zone-input');
 
         const genImageCodeBtn = document.getElementById('btn-gen-image-code');
-        const imageUrlInput = document.getElementById('new-image-url');
-        const imageFileInput = document.getElementById('new-image-file');
         const addImageBtn = document.getElementById('btn-add-image');
         const cancelEditImageBtn = document.getElementById('btn-cancel-edit-image');
         const imagesListEl = document.getElementById('admin-images-list');
@@ -1084,12 +992,6 @@
                 if (input) input.value = 'img-' + Math.floor(100 + Math.random() * 900);
             });
         }
-        if (imageUrlInput) {
-            imageUrlInput.addEventListener('input', (e) => updateImagePreview(e.target.value));
-        }
-        if (imageFileInput) {
-            imageFileInput.addEventListener('change', handleImageFileUpload);
-        }
         if (addImageBtn) addImageBtn.addEventListener('click', addOrUpdateAdminImage);
         if (cancelEditImageBtn) {
             cancelEditImageBtn.addEventListener('click', () => {
@@ -1099,12 +1001,6 @@
         }
         if (imagesListEl) {
             imagesListEl.addEventListener('click', (event) => {
-                const copyBtn = event.target.closest('[data-copy-image]');
-                if (copyBtn) {
-                    const imgId = copyBtn.getAttribute('data-copy-image');
-                    if (imgId) copyImageUrl(imgId);
-                    return;
-                }
                 const editBtn = event.target.closest('[data-edit-image]');
                 if (editBtn) {
                     const imgId = editBtn.getAttribute('data-edit-image');
