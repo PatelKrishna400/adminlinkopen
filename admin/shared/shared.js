@@ -105,40 +105,12 @@
         return hasTouch || uaMobile || tgMobile || mobileShortSide;
     }
 
-    function ensureRotateOverlay() {
-        const doc = global.document;
-        if (!doc || !doc.body) return null;
-        let overlay = doc.getElementById('rotate-landscape-overlay');
-        if (!overlay) {
-            overlay = doc.createElement('div');
-            overlay.id = 'rotate-landscape-overlay';
-            overlay.className = 'rotate-lock-backdrop hidden';
-            overlay.innerHTML = `
-                <div class="rotate-lock-16-9">
-                    <div class="w-12 h-12 rounded-2xl bg-orange-500/20 border border-orange-400/40 flex items-center justify-center text-orange-400">
-                        <i class="fa-solid fa-mobile-screen-button text-2xl animate-rotate-phone"></i>
-                    </div>
-                    <div style="font-size:15px;font-weight:900;letter-spacing:-0.01em;color:#ffffff;">Rotate Phone Vertically</div>
-                    <div style="font-size:11px;font-weight:600;color:#d4d4d8;max-width:320px;line-height:1.4;">
-                        Horizontal mode (16:9) is active. This mobile-only app works vertically — rotate your phone upright to close this screen.
-                    </div>
-                    <span style="font-size:10px;font-weight:800;padding:4px 10px;border-radius:9999px;background:rgba(249,115,22,0.18);border:1px solid rgba(251,146,60,0.45);color:#fdba74;">
-                        16:9 Rotated Screen • Mobile Only
-                    </span>
-                </div>
-            `;
-            doc.body.appendChild(overlay);
-        }
-        return overlay;
-    }
-
     function syncRotateOrientationOverlay() {
-        const overlay = ensureRotateOverlay();
-        if (!overlay) return;
-        if (isPhoneHorizontal()) {
-            overlay.classList.remove('hidden');
-        } else {
-            overlay.classList.add('hidden');
+        // Rotate phone overlay disabled for Admin Panel (supports portrait, landscape, and desktop)
+        const doc = global.document;
+        const existing = doc && doc.getElementById('rotate-landscape-overlay');
+        if (existing && existing.parentNode) {
+            existing.parentNode.removeChild(existing);
         }
     }
 
