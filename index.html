@@ -73,10 +73,9 @@
                     </div>
 
                     <!-- Star Tasks & Banner Manager -->
-                    <div id="admin-tab-tasks" class="space-y-2.5 md:space-y-0 md:grid md:grid-cols-12 md:gap-4 md:items-start">
-                        <div class="space-y-2.5 md:col-span-5">
-                            <!-- Add / Edit Star Task -->
-                            <div class="glass-card rounded-2xl p-3 space-y-2">
+                    <div id="admin-tab-tasks" class="space-y-2.5 md:space-y-4">
+                        <!-- Add / Edit Star Task -->
+                        <div class="glass-card rounded-2xl p-3 md:p-4 space-y-2">
                                 <div class="flex items-center justify-between gap-2">
                                     <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
                                         <i class="fa-solid fa-star text-orange-500"></i>
@@ -92,46 +91,45 @@
                                         Generate
                                     </button>
                                 </div>
-                                <div class="flex gap-1.5">
-                                    <button type="button" id="btn-add-task" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white flex-1 py-2 rounded-xl text-xs font-extrabold">
-                                        Add Star Task
-                                    </button>
-                                    <button type="button" id="btn-cancel-edit-task" class="hidden glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-3 py-2 rounded-xl text-xs font-extrabold">
-                                        Cancel
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Edit Star Earning Task Banner Card -->
-                            <div class="glass-card rounded-2xl p-3 space-y-1.5">
-                                <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-panorama text-orange-600"></i>
-                                    Edit Star Earning Task Banner
-                                </h3>
-                                <input type="text" id="banner-badge-input" placeholder="Badge Text (e.g. +50 Stars / Task)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                                <input type="text" id="banner-title-input" placeholder="Home Banner Title" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                                <input type="text" id="banner-subtitle-input" placeholder="Home Banner Subtitle" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none" />
-                                <input type="text" id="banner-gift-title-input" placeholder="Tasks Page Banner Title" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                                <input type="text" id="banner-gift-subtitle-input" placeholder="Tasks Page Banner Subtitle" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none" />
-                                <div class="grid grid-cols-2 gap-1.5 pt-0.5">
-                                    <button type="button" id="btn-reset-star-banner" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 py-2 rounded-xl text-xs font-extrabold">
-                                        Reset Default
-                                    </button>
-                                    <button type="button" id="btn-save-star-banner" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white py-2 rounded-xl text-xs font-extrabold">
-                                        Save Banner
-                                    </button>
-                                </div>
+                            <div class="flex gap-1.5">
+                                <button type="button" id="btn-add-task" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white flex-1 py-2 rounded-xl text-xs font-extrabold">
+                                    Add Star Task
+                                </button>
+                                <button type="button" id="btn-cancel-edit-task" class="hidden glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-3 py-2 rounded-xl text-xs font-extrabold">
+                                    Cancel
+                                </button>
                             </div>
                         </div>
 
                         <!-- Saved Star Tasks List -->
-                        <div class="glass-card rounded-2xl p-3 space-y-2 md:col-span-7">
+                        <div class="glass-card rounded-2xl p-3 md:p-4 space-y-2">
                             <div class="flex items-center justify-between">
                                 <h4 class="text-[11px] font-extrabold text-slate-900">Saved Star Tasks</h4>
                                 <span id="admin-tasks-count" class="glass-pill-orange text-[10px] font-extrabold px-2 py-0.5 rounded-lg">0</span>
                             </div>
                             <div id="admin-tasks-list" class="space-y-1.5"></div>
                             <div id="admin-tasks-pagination" class="flex items-center justify-between"></div>
+                        </div>
+
+                        <!-- Edit Star Earning Task Banner Card -->
+                        <div class="glass-card rounded-2xl p-3 md:p-4 space-y-1.5">
+                            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-panorama text-orange-600"></i>
+                                Edit Star Earning Task Banner
+                            </h3>
+                            <input type="text" id="banner-badge-input" placeholder="Badge Text (e.g. +50 Stars / Task)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <input type="text" id="banner-title-input" placeholder="Home Banner Title" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <input type="text" id="banner-subtitle-input" placeholder="Home Banner Subtitle" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none" />
+                            <input type="text" id="banner-gift-title-input" placeholder="Tasks Page Banner Title" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <input type="text" id="banner-gift-subtitle-input" placeholder="Tasks Page Banner Subtitle" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none" />
+                            <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+                                <button type="button" id="btn-reset-star-banner" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 py-2 rounded-xl text-xs font-extrabold">
+                                    Reset Default
+                                </button>
+                                <button type="button" id="btn-save-star-banner" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white py-2 rounded-xl text-xs font-extrabold">
+                                    Save Banner
+                                </button>
+                            </div>
                         </div>
                     </div>
 
