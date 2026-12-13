@@ -44,6 +44,7 @@
         links: [],
         tasks: [],
         audioTasks: [],
+        videoTasks: [],
         ads: [],
         images: []
     };
@@ -461,10 +462,15 @@
         const openCount = typeof raw.openCount === 'number' && !Number.isNaN(raw.openCount) && raw.openCount >= 0
             ? raw.openCount
             : 0;
+        const allowedTypes = ['audio', 'image', 'ads', 'video'];
+        const stepType = typeof raw.stepType === 'string' && allowedTypes.includes(raw.stepType.trim().toLowerCase())
+            ? raw.stepType.trim().toLowerCase()
+            : 'audio';
         return {
             id,
             code,
             url,
+            stepType,
             openCount,
             createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : 0,
             updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0
@@ -508,12 +514,14 @@
         const id = typeof raw.id === 'string' && raw.id ? raw.id : String(fallbackKey || '');
         const title = typeof raw.title === 'string' ? raw.title.trim() : '';
         const url = typeof raw.url === 'string' ? raw.url.trim() : '';
+        const code = typeof raw.code === 'string' ? raw.code.trim() : '';
         const placement = typeof raw.placement === 'string' && raw.placement.trim() ? raw.placement.trim() : 'direct';
         if (!id || !url) return null;
         return {
             id,
             title: title || 'Ad Link',
             url,
+            code,
             placement,
             active: raw.active !== false,
             createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : 0,
@@ -526,12 +534,14 @@
         const id = typeof raw.id === 'string' && raw.id ? raw.id : String(fallbackKey || '');
         const title = typeof raw.title === 'string' ? raw.title.trim() : '';
         const url = typeof raw.url === 'string' ? raw.url.trim() : '';
+        const code = typeof raw.code === 'string' ? raw.code.trim() : '';
         const category = typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim() : 'banner';
         if (!id || !url) return null;
         return {
             id,
             title: title || 'Image Asset',
             url,
+            code,
             category,
             createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : 0,
             updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0
@@ -563,6 +573,7 @@
             links: mapObjectOrArray(raw.links, normalizeLink),
             tasks: mapObjectOrArray(raw.tasks, normalizeTask),
             audioTasks: mapObjectOrArray(raw.audioTasks, normalizeAudioTask),
+            videoTasks: mapObjectOrArray(raw.videoTasks, normalizeAudioTask),
             ads: mapObjectOrArray(raw.ads, normalizeAd),
             images: mapObjectOrArray(raw.images, normalizeImage)
         };
@@ -663,6 +674,7 @@
             links: cached.links,
             tasks: cached.tasks,
             audioTasks: cached.audioTasks,
+            videoTasks: cached.videoTasks || [],
             ads: cached.ads || [],
             images: cached.images || []
         };
@@ -677,6 +689,7 @@
         const linksRef = db.ref('linkopener/links');
         const tasksRef = db.ref('linkopener/tasks');
         const audioTasksRef = db.ref('linkopener/audioTasks');
+        const videoTasksRef = db.ref('linkopener/videoTasks');
         const bannerRef = db.ref('linkopener/starBanner');
         const adsRef = db.ref('linkopener/ads');
         const imagesRef = db.ref('linkopener/images');
@@ -691,6 +704,10 @@
         };
         const onAudioTasks = snap => {
             stateSnapshot.audioTasks = mapObjectOrArray(snap.val() || {}, normalizeAudioTask);
+            emit();
+        };
+        const onVideoTasks = snap => {
+            stateSnapshot.videoTasks = mapObjectOrArray(snap.val() || {}, normalizeAudioTask);
             emit();
         };
         const onBanner = snap => {
@@ -720,6 +737,7 @@
             linksRef.on('value', onLinks, errorHandler);
             tasksRef.on('value', onTasks, errorHandler);
             audioTasksRef.on('value', onAudioTasks, errorHandler);
+            videoTasksRef.on('value', onVideoTasks, errorHandler);
             bannerRef.on('value', onBanner, errorHandler);
             adsRef.on('value', onAds, errorHandler);
             imagesRef.on('value', onImages, errorHandler);
@@ -730,6 +748,7 @@
             linksRef.off('value', onLinks);
             tasksRef.off('value', onTasks);
             audioTasksRef.off('value', onAudioTasks);
+            videoTasksRef.off('value', onVideoTasks);
             bannerRef.off('value', onBanner);
             adsRef.off('value', onAds);
             imagesRef.off('value', onImages);
@@ -743,6 +762,7 @@
             id: linkObj.id,
             code: linkObj.code,
             url: linkObj.url,
+            stepType: linkObj.stepType || 'audio',
             openCount: typeof linkObj.openCount === 'number' ? linkObj.openCount : 0,
             createdAt: linkObj.createdAt || Date.now(),
             updatedAt: Date.now()
@@ -753,6 +773,7 @@
                 await db.ref(`linkopener/links/${payload.id}`).update({
                     code: payload.code,
                     url: payload.url,
+                    stepType: payload.stepType,
                     updatedAt: payload.updatedAt
                 });
             } else {
@@ -834,6 +855,14 @@
         return deleteTaskNodeFromFirebase('audioTasks', audioTaskId);
     }
 
+    function saveVideoTaskToFirebase(videoTaskObj) {
+        return saveTaskNodeToFirebase('videoTasks', videoTaskObj);
+    }
+
+    function deleteVideoTaskFromFirebase(videoTaskId) {
+        return deleteTaskNodeFromFirebase('videoTasks', videoTaskId);
+    }
+
     async function saveAdToFirebase(adObj) {
         await ensureFirebaseAuth();
         const db = initFirebase();
@@ -841,6 +870,7 @@
             id: adObj.id,
             title: (adObj.title || 'Ad Link').trim(),
             url: adObj.url,
+            code: (adObj.code || '').trim(),
             placement: adObj.placement || 'direct',
             active: adObj.active !== false,
             createdAt: adObj.createdAt || Date.now(),
@@ -863,6 +893,7 @@
             id: imgObj.id,
             title: (imgObj.title || 'Image Asset').trim(),
             url: imgObj.url,
+            code: (imgObj.code || '').trim(),
             category: imgObj.category || 'banner',
             createdAt: imgObj.createdAt || Date.now(),
             updatedAt: Date.now()
@@ -1031,6 +1062,8 @@
         deleteTaskFromFirebase,
         saveAudioTaskToFirebase,
         deleteAudioTaskFromFirebase,
+        saveVideoTaskToFirebase,
+        deleteVideoTaskFromFirebase,
         saveAdToFirebase,
         deleteAdFromFirebase,
         saveImageToFirebase,

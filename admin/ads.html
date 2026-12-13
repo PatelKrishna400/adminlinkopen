@@ -84,6 +84,12 @@
                             </div>
                             <input type="text" id="new-ad-title" placeholder="Ad Title (e.g. Direct Ad #1)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
                             <input type="url" id="new-ad-url" placeholder="Ad Target URL (https://...)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <div class="flex gap-1.5">
+                                <input type="text" id="new-ad-code" placeholder="Ad Verify Code (for Steps 2-4)" class="glass-input flex-1 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none" />
+                                <button type="button" id="btn-gen-ad-code" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-2.5 rounded-xl text-[11px] font-extrabold">
+                                    Generate
+                                </button>
+                            </div>
                             <div class="flex items-center gap-2">
                                 <select id="new-ad-placement" class="glass-input flex-1 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none">
                                     <option value="direct">Direct Link</option>
@@ -128,29 +134,33 @@
                 </div>
             </main>
 
-            <!-- Responsive Admin Menu Bar -->
-            <nav id="admin-bottom-nav" class="order-2 md:order-1 glass-bar border-t md:border-t-0 md:border-r px-2 py-1.5 md:p-3 md:w-56 lg:w-60 shrink-0 z-20 md:flex md:flex-col">
+            <!-- Fixed Menu Order: Links, Star, Audio, Video, Image, Ads -->
+            <nav id="admin-bottom-nav" class="order-2 md:order-1 glass-bar border-t md:border-t-0 md:border-r px-1.5 py-1.5 md:p-3 md:w-56 lg:w-60 shrink-0 z-20 md:flex md:flex-col">
                 <span class="hidden md:block text-[10px] font-black uppercase tracking-wider text-orange-600 px-2 pb-2">Admin Menu</span>
-                <div class="grid grid-cols-5 gap-1 md:flex md:flex-col md:gap-2">
-                    <a href="../index.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[9px] md:text-xs font-extrabold no-underline">
-                        <i class="fa-solid fa-star text-[11px] md:text-sm"></i>
-                        <span>Star Tasks</span>
-                    </a>
-                    <a href="audio.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[9px] md:text-xs font-extrabold no-underline">
-                        <i class="fa-solid fa-headphones text-[11px] md:text-sm"></i>
-                        <span>Audio</span>
-                    </a>
-                    <a href="links.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[9px] md:text-xs font-extrabold no-underline">
+                <div class="grid grid-cols-6 gap-1 md:flex md:flex-col md:gap-2">
+                    <a href="links.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[8px] md:text-xs font-extrabold no-underline">
                         <i class="fa-solid fa-link text-[11px] md:text-sm"></i>
                         <span>Links</span>
                     </a>
-                    <a href="ads.html" class="glass-btn glass-btn-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[9px] md:text-xs font-extrabold no-underline">
+                    <a href="../index.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[8px] md:text-xs font-extrabold no-underline">
+                        <i class="fa-solid fa-star text-[11px] md:text-sm"></i>
+                        <span>Star</span>
+                    </a>
+                    <a href="audio.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[8px] md:text-xs font-extrabold no-underline">
+                        <i class="fa-solid fa-headphones text-[11px] md:text-sm"></i>
+                        <span>Audio</span>
+                    </a>
+                    <a href="video.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[8px] md:text-xs font-extrabold no-underline">
+                        <i class="fa-solid fa-video text-[11px] md:text-sm"></i>
+                        <span>Video</span>
+                    </a>
+                    <a href="images.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[8px] md:text-xs font-extrabold no-underline">
+                        <i class="fa-solid fa-image text-[11px] md:text-sm"></i>
+                        <span>Image</span>
+                    </a>
+                    <a href="ads.html" class="glass-btn glass-btn-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[8px] md:text-xs font-extrabold no-underline">
                         <i class="fa-solid fa-rectangle-ad text-[11px] md:text-sm"></i>
                         <span>Ads</span>
-                    </a>
-                    <a href="images.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[9px] md:text-xs font-extrabold no-underline">
-                        <i class="fa-solid fa-image text-[11px] md:text-sm"></i>
-                        <span>Images</span>
                     </a>
                 </div>
             </nav>

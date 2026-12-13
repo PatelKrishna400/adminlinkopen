@@ -11,11 +11,13 @@
     let userProgress = Shared.loadUserProgress();
     let adminTasksPage = 1;
     let adminAudioPage = 1;
+    let adminVideoPage = 1;
     let adminLinksPage = 1;
     let adminAdsPage = 1;
     let adminImagesPage = 1;
     let editingTaskId = null;
     let editingAudioId = null;
+    let editingVideoId = null;
     let editingLinkId = null;
     let editingAdId = null;
     let editingImageId = null;
@@ -31,6 +33,8 @@
             renderAdminTasks();
         } else if (page === 'audio') {
             renderAdminAudioTasks();
+        } else if (page === 'video') {
+            renderAdminVideoTasks();
         } else if (page === 'links') {
             renderAdminLinks();
         } else if (page === 'ads') {
@@ -163,6 +167,34 @@
             setEditId: v => { editingAudioId = v; },
             getPage: () => adminAudioPage,
             setPage: v => { adminAudioPage = v; }
+        },
+        video: {
+            dataKey: 'videoTasks',
+            idPrefix: 'vid_',
+            codePrefix: 'vid-',
+            titleInput: null,
+            urlInput: 'new-video-url',
+            codeInput: 'new-video-code',
+            headingEl: 'video-form-heading',
+            submitBtn: 'btn-add-video-task',
+            cancelBtn: 'btn-cancel-edit-video',
+            listEl: 'admin-video-list',
+            countEl: 'admin-video-count',
+            paginationEl: 'admin-video-pagination',
+            addHeading: 'Add Video Task (Steps 2-4)',
+            editHeading: 'Edit Video Task (Steps 2-4)',
+            addBtnLabel: 'Add Video Task',
+            editBtnLabel: 'Update Video Task',
+            emptyMsg: 'No video tasks yet. Add at least 3 video links & codes above.',
+            metaSuffix: 'Random Video',
+            editAttr: 'data-edit-video',
+            deleteAttr: 'data-delete-video',
+            saveRemote: t => Shared.saveVideoTaskToFirebase(t),
+            deleteRemote: id => Shared.deleteVideoTaskFromFirebase(id),
+            getEditId: () => editingVideoId,
+            setEditId: v => { editingVideoId = v; },
+            getPage: () => adminVideoPage,
+            setPage: v => { adminVideoPage = v; }
         }
     };
 
@@ -227,7 +259,7 @@
         const code = codeEl ? codeEl.value.trim() : '';
 
         if ((cfg.titleInput && !title) || !url || !code) {
-            Shared.showToast(cfg.titleInput ? 'Fill Title, URL, and Code' : 'Fill Audio URL and Code', 'error');
+            Shared.showToast(cfg.titleInput ? 'Fill Title, URL, and Code' : 'Fill URL and Verify Code', 'error');
             return;
         }
         if (!Shared.isHttpUrl(url)) {
@@ -351,8 +383,10 @@
 
     function resetTaskEditForm() { resetManagedTaskForm('tasks'); }
     function resetAudioEditForm() { resetManagedTaskForm('audio'); }
+    function resetVideoEditForm() { resetManagedTaskForm('video'); }
     function renderAdminTasks() { renderManagedTasks('tasks'); }
     function renderAdminAudioTasks() { renderManagedTasks('audio'); }
+    function renderAdminVideoTasks() { renderManagedTasks('video'); }
 
     // Protected Links CRUD + Edit + Eye View Counter (Supports codes like trsd-36, 235353, 235ew4)
     function generateRandomLinkCode() {
@@ -380,12 +414,14 @@
         editingLinkId = null;
         const urlEl = document.getElementById('new-link-url');
         const codeEl = document.getElementById('new-link-code');
+        const stepTypeEl = document.getElementById('new-link-step-type');
         const headingEl = document.getElementById('link-form-heading');
         const submitBtn = document.getElementById('btn-add-link');
         const cancelBtn = document.getElementById('btn-cancel-edit-link');
 
         if (urlEl) urlEl.value = '';
         if (codeEl) codeEl.value = '';
+        if (stepTypeEl) stepTypeEl.value = 'audio';
         if (headingEl) headingEl.textContent = 'Add Protected Link';
         if (submitBtn) submitBtn.textContent = 'Save Link & Code';
         if (cancelBtn) cancelBtn.classList.add('hidden');
@@ -398,6 +434,7 @@
         editingLinkId = item.id;
         const urlEl = document.getElementById('new-link-url');
         const codeEl = document.getElementById('new-link-code');
+        const stepTypeEl = document.getElementById('new-link-step-type');
         const headingEl = document.getElementById('link-form-heading');
         const submitBtn = document.getElementById('btn-add-link');
         const cancelBtn = document.getElementById('btn-cancel-edit-link');
@@ -405,6 +442,7 @@
 
         if (urlEl) urlEl.value = item.url || '';
         if (codeEl) codeEl.value = item.code || '';
+        if (stepTypeEl) stepTypeEl.value = item.stepType || 'audio';
         if (headingEl) headingEl.textContent = 'Edit Protected Link';
         if (submitBtn) submitBtn.textContent = 'Update Link & Code';
         if (cancelBtn) cancelBtn.classList.remove('hidden');
@@ -415,9 +453,11 @@
     async function addOrUpdateAdminLink() {
         const urlEl = document.getElementById('new-link-url');
         const codeEl = document.getElementById('new-link-code');
+        const stepTypeEl = document.getElementById('new-link-step-type');
 
         const url = urlEl ? urlEl.value.trim() : '';
         const code = codeEl ? codeEl.value.trim() : '';
+        const stepType = stepTypeEl ? stepTypeEl.value : 'audio';
 
         if (!url || !code) {
             Shared.showToast('Enter both Link URL and Code', 'error');
@@ -445,6 +485,7 @@
             if (targetLink) {
                 targetLink.url = url;
                 targetLink.code = code;
+                targetLink.stepType = stepType;
                 targetLink.updatedAt = Date.now();
             }
         }
@@ -454,6 +495,7 @@
                 id: 'lnk_' + Date.now(),
                 url,
                 code,
+                stepType,
                 openCount: 0,
                 createdAt: Date.now(),
                 updatedAt: Date.now()
@@ -519,9 +561,13 @@
             row.className = `glass-subcard rounded-xl p-2 flex items-center justify-between gap-2 ${isEditing ? 'admin-edit-highlight' : ''}`;
             const safeId = Shared.escapeHtml(item.id);
             const opens = typeof item.openCount === 'number' ? item.openCount : 0;
+            const stepType = Shared.escapeHtml((item.stepType || 'audio').toUpperCase());
             row.innerHTML = `
                 <div class="min-w-0 flex-1 leading-tight">
-                    <div class="text-xs font-extrabold text-orange-600 tracking-wide truncate">${Shared.escapeHtml(item.code)}</div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs font-extrabold text-orange-600 tracking-wide truncate">${Shared.escapeHtml(item.code)}</span>
+                        <span class="glass-pill-orange px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase">${stepType}</span>
+                    </div>
                     <div class="text-[10px] font-medium text-slate-600 truncate">${Shared.escapeHtml(item.url)}</div>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
@@ -552,6 +598,7 @@
         editingAdId = null;
         const titleInput = document.getElementById('new-ad-title');
         const urlInput = document.getElementById('new-ad-url');
+        const codeInput = document.getElementById('new-ad-code');
         const placementSelect = document.getElementById('new-ad-placement');
         const activeCheck = document.getElementById('new-ad-active');
         const headingEl = document.getElementById('ad-form-heading');
@@ -560,6 +607,7 @@
 
         if (titleInput) titleInput.value = '';
         if (urlInput) urlInput.value = '';
+        if (codeInput) codeInput.value = '';
         if (placementSelect) placementSelect.value = 'direct';
         if (activeCheck) activeCheck.checked = true;
         if (headingEl) headingEl.textContent = 'Add Ad Link';
@@ -575,6 +623,7 @@
         editingAdId = ad.id;
         const titleInput = document.getElementById('new-ad-title');
         const urlInput = document.getElementById('new-ad-url');
+        const codeInput = document.getElementById('new-ad-code');
         const placementSelect = document.getElementById('new-ad-placement');
         const activeCheck = document.getElementById('new-ad-active');
         const headingEl = document.getElementById('ad-form-heading');
@@ -583,6 +632,7 @@
 
         if (titleInput) titleInput.value = ad.title;
         if (urlInput) urlInput.value = ad.url;
+        if (codeInput) codeInput.value = ad.code || '';
         if (placementSelect) placementSelect.value = ad.placement || 'direct';
         if (activeCheck) activeCheck.checked = ad.active !== false;
         if (headingEl) headingEl.textContent = 'Edit Ad Link';
@@ -595,11 +645,13 @@
     function addOrUpdateAdminAd() {
         const titleInput = document.getElementById('new-ad-title');
         const urlInput = document.getElementById('new-ad-url');
+        const codeInput = document.getElementById('new-ad-code');
         const placementSelect = document.getElementById('new-ad-placement');
         const activeCheck = document.getElementById('new-ad-active');
 
         const title = titleInput ? titleInput.value.trim() : '';
         const url = urlInput ? urlInput.value.trim() : '';
+        const code = codeInput ? codeInput.value.trim() : '';
         const placement = placementSelect ? placementSelect.value : 'direct';
         const active = activeCheck ? activeCheck.checked : true;
 
@@ -627,6 +679,7 @@
                 ...adminData.ads[idx],
                 title,
                 url,
+                code,
                 placement,
                 active,
                 updatedAt: Date.now()
@@ -637,6 +690,7 @@
                 id: `ad_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                 title,
                 url,
+                code,
                 placement,
                 active,
                 createdAt: Date.now(),
@@ -789,6 +843,7 @@
         editingImageId = null;
         const titleInput = document.getElementById('new-image-title');
         const urlInput = document.getElementById('new-image-url');
+        const codeInput = document.getElementById('new-image-code');
         const fileInput = document.getElementById('new-image-file');
         const catSelect = document.getElementById('new-image-category');
         const headingEl = document.getElementById('image-form-heading');
@@ -797,9 +852,10 @@
 
         if (titleInput) titleInput.value = '';
         if (urlInput) urlInput.value = '';
+        if (codeInput) codeInput.value = '';
         if (fileInput) fileInput.value = '';
         if (catSelect) catSelect.value = 'banner';
-        if (headingEl) headingEl.textContent = 'Add Image Asset';
+        if (headingEl) headingEl.textContent = 'Add Image Task (Steps 2-4)';
         if (submitBtn) submitBtn.textContent = 'Save Image';
         if (cancelBtn) cancelBtn.classList.add('hidden');
         updateImagePreview('');
@@ -813,6 +869,7 @@
         editingImageId = img.id;
         const titleInput = document.getElementById('new-image-title');
         const urlInput = document.getElementById('new-image-url');
+        const codeInput = document.getElementById('new-image-code');
         const catSelect = document.getElementById('new-image-category');
         const headingEl = document.getElementById('image-form-heading');
         const submitBtn = document.getElementById('btn-add-image');
@@ -820,8 +877,9 @@
 
         if (titleInput) titleInput.value = img.title;
         if (urlInput) urlInput.value = img.url;
+        if (codeInput) codeInput.value = img.code || '';
         if (catSelect) catSelect.value = img.category || 'banner';
-        if (headingEl) headingEl.textContent = 'Edit Image Asset';
+        if (headingEl) headingEl.textContent = 'Edit Image Task';
         if (submitBtn) submitBtn.textContent = 'Update Image';
         if (cancelBtn) cancelBtn.classList.remove('hidden');
         updateImagePreview(img.url);
@@ -872,14 +930,16 @@
     function addOrUpdateAdminImage() {
         const titleInput = document.getElementById('new-image-title');
         const urlInput = document.getElementById('new-image-url');
+        const codeInput = document.getElementById('new-image-code');
         const catSelect = document.getElementById('new-image-category');
 
-        const title = titleInput ? titleInput.value.trim() : '';
+        const title = (titleInput ? titleInput.value.trim() : '') || 'Image Task';
         const url = urlInput ? urlInput.value.trim() : '';
+        const code = codeInput ? codeInput.value.trim() : '';
         const category = catSelect ? catSelect.value : 'banner';
 
-        if (!title || !url) {
-            Shared.showToast('Enter Image Title and URL/Upload', 'error');
+        if (!url || !code) {
+            Shared.showToast('Enter Image URL/Upload and Verify Code', 'error');
             return;
         }
         if (!Shared.isHttpUrl(url) && !url.startsWith('data:image/')) {
@@ -902,6 +962,7 @@
                 ...adminData.images[idx],
                 title,
                 url,
+                code,
                 category,
                 updatedAt: Date.now()
             };
@@ -911,6 +972,7 @@
                 id: `img_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                 title,
                 url,
+                code,
                 category,
                 createdAt: Date.now(),
                 updatedAt: Date.now()
@@ -982,7 +1044,7 @@
                 <img src="${safeUrl}" alt="${Shared.escapeHtml(item.title)}" class="w-12 h-12 rounded-lg object-cover border border-orange-200 bg-white shrink-0" />
                 <div class="min-w-0 flex-1 leading-tight">
                     <div class="flex items-center gap-1.5">
-                        <span class="text-xs font-extrabold text-slate-900 truncate">${Shared.escapeHtml(item.title)}</span>
+                        <span class="text-xs font-extrabold text-orange-600 truncate">${Shared.escapeHtml(item.code || item.title)}</span>
                         <span class="glass-pill-orange px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase">${Shared.escapeHtml(item.category || 'banner')}</span>
                     </div>
                     <div class="text-[10px] font-medium text-slate-600 truncate mt-0.5">${safeUrl.startsWith('data:') ? 'Uploaded Image (Base64)' : safeUrl}</div>
@@ -1019,6 +1081,11 @@
         const cancelEditAudioBtn = document.getElementById('btn-cancel-edit-audio');
         const audioListEl = document.getElementById('admin-audio-list');
 
+        const genVideoCodeBtn = document.getElementById('btn-gen-video-code');
+        const addVideoBtn = document.getElementById('btn-add-video-task');
+        const cancelEditVideoBtn = document.getElementById('btn-cancel-edit-video');
+        const videoListEl = document.getElementById('admin-video-list');
+
         const saveBannerBtn = document.getElementById('btn-save-star-banner');
         const resetBannerBtn = document.getElementById('btn-reset-star-banner');
 
@@ -1027,11 +1094,13 @@
         const cancelEditLinkBtn = document.getElementById('btn-cancel-edit-link');
         const linksListEl = document.getElementById('admin-links-list');
 
+        const genAdCodeBtn = document.getElementById('btn-gen-ad-code');
         const addAdBtn = document.getElementById('btn-add-ad');
         const cancelEditAdBtn = document.getElementById('btn-cancel-edit-ad');
         const importAdsBtn = document.getElementById('btn-import-default-ads');
         const adsListEl = document.getElementById('admin-ads-list');
 
+        const genImageCodeBtn = document.getElementById('btn-gen-image-code');
         const imageUrlInput = document.getElementById('new-image-url');
         const imageFileInput = document.getElementById('new-image-file');
         const addImageBtn = document.getElementById('btn-add-image');
@@ -1053,6 +1122,30 @@
             cancelEditAudioBtn.addEventListener('click', () => {
                 resetAudioEditForm();
                 renderAdminAudioTasks();
+            });
+        }
+
+        if (genVideoCodeBtn) genVideoCodeBtn.addEventListener('click', () => generateManagedTaskCode('video'));
+        if (addVideoBtn) addVideoBtn.addEventListener('click', () => addOrUpdateManagedTask('video'));
+        if (cancelEditVideoBtn) {
+            cancelEditVideoBtn.addEventListener('click', () => {
+                resetVideoEditForm();
+                renderAdminVideoTasks();
+            });
+        }
+        if (videoListEl) {
+            videoListEl.addEventListener('click', (event) => {
+                const editBtn = event.target.closest('[data-edit-video]');
+                if (editBtn) {
+                    const videoId = editBtn.getAttribute('data-edit-video');
+                    if (videoId) startEditManagedTask('video', videoId);
+                    return;
+                }
+                const delBtn = event.target.closest('[data-delete-video]');
+                if (delBtn) {
+                    const videoId = delBtn.getAttribute('data-delete-video');
+                    if (videoId) deleteManagedTask('video', videoId);
+                }
             });
         }
 
@@ -1116,6 +1209,12 @@
             });
         }
 
+        if (genAdCodeBtn) {
+            genAdCodeBtn.addEventListener('click', () => {
+                const input = document.getElementById('new-ad-code');
+                if (input) input.value = 'ad-' + Math.floor(100 + Math.random() * 900);
+            });
+        }
         if (addAdBtn) addAdBtn.addEventListener('click', addOrUpdateAdminAd);
         if (cancelEditAdBtn) {
             cancelEditAdBtn.addEventListener('click', () => {
@@ -1146,6 +1245,12 @@
             });
         }
 
+        if (genImageCodeBtn) {
+            genImageCodeBtn.addEventListener('click', () => {
+                const input = document.getElementById('new-image-code');
+                if (input) input.value = 'img-' + Math.floor(100 + Math.random() * 900);
+            });
+        }
         if (imageUrlInput) {
             imageUrlInput.addEventListener('input', (e) => updateImagePreview(e.target.value));
         }
@@ -1201,7 +1306,7 @@
             ? 'Firebase Live'
             : (source === 'error' ? 'Firebase Blocked' : 'Local Cache');
 
-        ['firebase-status-tasks', 'firebase-status-audio', 'firebase-status-links', 'firebase-status-ads', 'firebase-status-images'].forEach(id => {
+        ['firebase-status-tasks', 'firebase-status-audio', 'firebase-status-video', 'firebase-status-links', 'firebase-status-ads', 'firebase-status-images'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.textContent = badgeText;
         });
@@ -1228,6 +1333,7 @@
             const bannerChanged = JSON.stringify(adminData.starBanner) !== JSON.stringify(nextData.starBanner);
             const tasksChanged = JSON.stringify(adminData.tasks) !== JSON.stringify(nextData.tasks);
             const audioChanged = JSON.stringify(adminData.audioTasks) !== JSON.stringify(nextData.audioTasks);
+            const videoChanged = JSON.stringify(adminData.videoTasks) !== JSON.stringify(nextData.videoTasks);
             const linksChanged = JSON.stringify(adminData.links) !== JSON.stringify(nextData.links);
             const adsChanged = JSON.stringify(adminData.ads) !== JSON.stringify(nextData.ads);
             const imagesChanged = JSON.stringify(adminData.images) !== JSON.stringify(nextData.images);
@@ -1243,6 +1349,8 @@
                 if (tasksChanged) renderAdminTasks();
             } else if (page === 'audio' && audioChanged) {
                 renderAdminAudioTasks();
+            } else if (page === 'video' && videoChanged) {
+                renderAdminVideoTasks();
             } else if (page === 'links' && linksChanged) {
                 renderAdminLinks();
             } else if (page === 'ads' && adsChanged) {

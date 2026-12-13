@@ -23,6 +23,12 @@
           ".validate": "newData.hasChildren(['id', 'url', 'code']) || !newData.exists()"
         }
       },
+      "videoTasks": {
+        ".indexOn": ["createdAt"],
+        "$videoId": {
+          ".validate": "newData.hasChildren(['id', 'url', 'code']) || !newData.exists()"
+        }
+      },
       "ads": {
         ".indexOn": ["createdAt", "placement"],
         "$adId": {
