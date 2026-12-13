@@ -72,62 +72,51 @@
                         <p id="admin-firebase-notice-desc" class="text-[10px] leading-snug text-red-700"></p>
                     </div>
 
-                    <!-- Ads Manager -->
+                    <!-- Monetag Rewarded Ads Manager (No Saved Ads List / No Verify Code) -->
                     <div id="admin-tab-ads" class="space-y-2.5 md:space-y-4">
-                        <div class="glass-card rounded-2xl p-3 md:p-4 space-y-2">
+                        <div class="glass-card rounded-2xl p-3 md:p-4 space-y-3">
                             <div class="flex items-center justify-between gap-2">
                                 <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
                                     <i class="fa-solid fa-rectangle-ad text-orange-600"></i>
-                                    <span id="ad-form-heading">Add Ad Link</span>
+                                    <span>Monetag Rewarded Ad Code (Step 1)</span>
                                 </h3>
                                 <span id="firebase-status-ads" class="glass-pill-orange text-[9px] font-extrabold px-2 py-0.5 rounded-lg">Cloud DB</span>
                             </div>
-                            <input type="text" id="new-ad-title" placeholder="Ad Title (e.g. Direct Ad #1)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                            <input type="url" id="new-ad-url" placeholder="Ad Target URL (https://...)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                            <div class="flex gap-1.5">
-                                <input type="text" id="new-ad-code" placeholder="Ad Verify Code (for Steps 2-4)" class="glass-input flex-1 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none" />
-                                <button type="button" id="btn-gen-ad-code" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-2.5 rounded-xl text-[11px] font-extrabold">
-                                    Generate
-                                </button>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <select id="new-ad-placement" class="glass-input flex-1 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none">
-                                    <option value="direct">Direct Link</option>
-                                    <option value="popup">Popup / Interstitial</option>
-                                    <option value="banner">Banner Ad</option>
-                                    <option value="rewarded">Rewarded Task Ad</option>
-                                </select>
-                                <label class="glass-subcard rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 text-[11px] font-extrabold text-slate-800 cursor-pointer shrink-0">
-                                    <input type="checkbox" id="new-ad-active" checked class="accent-green-600" />
-                                    <span>Active</span>
-                                </label>
-                            </div>
-                            <div class="flex gap-1.5">
-                                <button type="button" id="btn-add-ad" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white flex-1 py-2 rounded-xl text-xs font-extrabold">
-                                    Save Ad
-                                </button>
-                                <button type="button" id="btn-cancel-edit-ad" class="hidden glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-3 py-2 rounded-xl text-xs font-extrabold">
-                                    Cancel
-                                </button>
-                            </div>
-                            <button type="button" id="btn-import-default-ads" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 w-full py-1.5 rounded-xl text-[11px] font-extrabold flex items-center justify-center gap-1.5">
-                                <i class="fa-solid fa-download text-[10px]"></i>
-                                <span>Import Default Ad Pool</span>
-                            </button>
-                        </div>
 
-                        <div class="glass-card rounded-2xl p-3 md:p-4 space-y-2">
-                            <div class="flex items-center justify-between gap-2">
-                                <h4 class="text-[11px] font-extrabold text-slate-900">Saved Ads</h4>
-                                <div class="flex items-center gap-1.5">
-                                    <span class="glass-pill-orange text-[10px] font-extrabold px-2 py-0.5 rounded-lg">
-                                        <span id="admin-ads-active-count">0</span> active
-                                    </span>
-                                    <span id="admin-ads-count" class="text-[10px] font-bold text-slate-500">0</span>
+                            <div class="glass-subcard rounded-xl p-2.5 text-[11px] font-semibold text-slate-600 flex items-center justify-between gap-2">
+                                <span>Runs automatically when a user clicks <strong class="text-slate-900">Watch Ads (Step 1)</strong> in the User Panel.</span>
+                                <span id="monetag-live-badge" class="glass-pill-orange text-[9px] font-extrabold px-2 py-0.5 rounded-lg shrink-0">Active</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                <div class="space-y-1">
+                                    <label for="monetag-zone-input" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 block">Monetag Zone ID</label>
+                                    <input type="text" id="monetag-zone-input" placeholder="e.g. 12450494" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none" />
+                                </div>
+                                <div class="space-y-1">
+                                    <label for="monetag-sdk-input" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 block">SDK Function Name</label>
+                                    <input type="text" id="monetag-sdk-input" placeholder="e.g. show_12450494" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none" />
                                 </div>
                             </div>
-                            <div id="admin-ads-list" class="space-y-1.5"></div>
-                            <div id="admin-ads-pagination" class="flex items-center justify-between"></div>
+
+                            <div class="space-y-1">
+                                <label for="monetag-script-input" class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600 block">Monetag Rewarded Script / Code</label>
+                                <textarea id="monetag-script-input" rows="3" placeholder="Paste Monetag <script src='https://libtl.com/sdk.js' data-zone='...' data-sdk='...'></script>" class="glass-input w-full rounded-xl px-2.5 py-2 text-xs font-mono text-slate-900 outline-none"></textarea>
+                            </div>
+
+                            <label class="glass-subcard rounded-xl px-3 py-2 flex items-center justify-between text-xs font-extrabold text-slate-800 cursor-pointer">
+                                <span>Enable Monetag Rewarded Ad in User Panel</span>
+                                <input type="checkbox" id="monetag-active-input" checked class="accent-blue-500 w-4 h-4" />
+                            </label>
+
+                            <div class="grid grid-cols-2 gap-2 pt-0.5">
+                                <button type="button" id="btn-reset-monetag" class="glass-btn glass-btn-tint-green py-2 rounded-xl text-xs font-extrabold">
+                                    Reset Default
+                                </button>
+                                <button type="button" id="btn-save-monetag" class="glass-btn glass-btn-green py-2 rounded-xl text-xs font-extrabold">
+                                    Save Monetag Code
+                                </button>
+                            </div>
                         </div>
                     </div>
 

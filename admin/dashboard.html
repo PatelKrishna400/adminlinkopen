@@ -70,6 +70,35 @@
                         <p id="admin-firebase-notice-desc" class="text-[10px] leading-snug text-red-700"></p>
                     </div>
 
+                    <!-- Earnings Overview ($ USD) -->
+                    <div class="glass-card rounded-2xl p-3 md:p-4 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                                <i class="fa-solid fa-dollar-sign text-orange-600"></i>
+                                <span>Estimated Earnings ($ USD)</span>
+                            </h3>
+                            <span class="glass-pill-orange text-[9px] font-extrabold px-2 py-0.5 rounded-lg">Ads $0.001 • Audio/Video/Image $0.004 • Star &amp; Links $0</span>
+                        </div>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                            <div class="glass-subcard rounded-xl p-2.5">
+                                <div class="text-[10px] font-bold text-slate-500 uppercase">Today Earnings</div>
+                                <div id="dash-earn-today" class="text-xl font-black text-orange-600 mt-0.5">$0.000</div>
+                            </div>
+                            <div class="glass-subcard rounded-xl p-2.5">
+                                <div class="text-[10px] font-bold text-slate-500 uppercase">7 Days Earnings</div>
+                                <div id="dash-earn-7d" class="text-xl font-black text-slate-900 mt-0.5">$0.000</div>
+                            </div>
+                            <div class="glass-subcard rounded-xl p-2.5">
+                                <div class="text-[10px] font-bold text-slate-500 uppercase">Monthly Earnings</div>
+                                <div id="dash-earn-30d" class="text-xl font-black text-green-700 mt-0.5">$0.000</div>
+                            </div>
+                            <div class="glass-subcard rounded-xl p-2.5">
+                                <div class="text-[10px] font-bold text-slate-500 uppercase">Total Earnings</div>
+                                <div id="dash-earn-total" class="text-xl font-black text-slate-900 mt-0.5">$0.000</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Link Opens Overview (Per Day, 7 Days, Monthly, Total) -->
                     <div class="glass-card rounded-2xl p-3 md:p-4 space-y-2.5">
                         <div class="flex items-center justify-between">

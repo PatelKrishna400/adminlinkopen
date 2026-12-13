@@ -44,6 +44,9 @@
       "starBanner": {
         ".validate": "newData.hasChildren(['title', 'subtitle']) || !newData.exists()"
       },
+      "monetag": {
+        ".validate": "newData.hasChildren(['zoneId', 'sdkFn']) || !newData.exists()"
+      },
       "users": {
         "$tgId": {
           ".read": true,

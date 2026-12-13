@@ -40,8 +40,16 @@
         giftSubtitle: 'Auto-converts at 500 Stars'
     };
 
+    const DEFAULT_MONETAG_CONFIG = {
+        zoneId: '12450494',
+        sdkFn: 'show_12450494',
+        scriptCode: '<script src="https://libtl.com/sdk.js" data-zone="12450494" data-sdk="show_12450494" async></script>',
+        active: true
+    };
+
     const DEFAULT_ADMIN_DATA = {
         starBanner: { ...DEFAULT_STAR_BANNER },
+        monetag: { ...DEFAULT_MONETAG_CONFIG },
         links: [],
         tasks: [],
         audioTasks: [],
@@ -426,6 +434,27 @@
         };
     }
 
+    function normalizeMonetagConfig(raw) {
+        if (!raw || typeof raw !== 'object') {
+            return { ...DEFAULT_MONETAG_CONFIG };
+        }
+        const zoneId = typeof raw.zoneId === 'string' && raw.zoneId.trim()
+            ? raw.zoneId.trim()
+            : DEFAULT_MONETAG_CONFIG.zoneId;
+        const sdkFn = typeof raw.sdkFn === 'string' && raw.sdkFn.trim()
+            ? raw.sdkFn.trim()
+            : `show_${zoneId}`;
+        const scriptCode = typeof raw.scriptCode === 'string' && raw.scriptCode.trim()
+            ? raw.scriptCode.trim()
+            : `<script src="https://libtl.com/sdk.js" data-zone="${zoneId}" data-sdk="${sdkFn}" async></script>`;
+        return {
+            zoneId,
+            sdkFn,
+            scriptCode,
+            active: raw.active !== false
+        };
+    }
+
     function normalizeLink(raw, fallbackKey) {
         if (!raw || typeof raw !== 'object') return null;
         const id = typeof raw.id === 'string' && raw.id ? raw.id : String(fallbackKey || '');
@@ -543,6 +572,7 @@
         }
         return {
             starBanner: normalizeStarBanner(raw.starBanner),
+            monetag: normalizeMonetagConfig(raw.monetag),
             links: mapObjectOrArray(raw.links, normalizeLink),
             tasks: mapObjectOrArray(raw.tasks, normalizeTask),
             audioTasks: mapObjectOrArray(raw.audioTasks, normalizeAudioTask),
@@ -644,6 +674,7 @@
         const cached = loadAdminDataLocal();
         const stateSnapshot = {
             starBanner: cached.starBanner,
+            monetag: cached.monetag || { ...DEFAULT_MONETAG_CONFIG },
             links: cached.links,
             tasks: cached.tasks,
             audioTasks: cached.audioTasks,
@@ -664,6 +695,7 @@
         const audioTasksRef = db.ref('linkopener/audioTasks');
         const videoTasksRef = db.ref('linkopener/videoTasks');
         const bannerRef = db.ref('linkopener/starBanner');
+        const monetagRef = db.ref('linkopener/monetag');
         const adsRef = db.ref('linkopener/ads');
         const imagesRef = db.ref('linkopener/images');
 
@@ -685,6 +717,11 @@
         };
         const onBanner = snap => {
             stateSnapshot.starBanner = normalizeStarBanner(snap.val() || DEFAULT_STAR_BANNER);
+            emit();
+        };
+        const onMonetag = snap => {
+            stateSnapshot.monetag = normalizeMonetagConfig(snap.val() || DEFAULT_MONETAG_CONFIG);
+            ensureMonetagSdkLoaded(stateSnapshot.monetag);
             emit();
         };
         const onAds = snap => {
@@ -712,6 +749,7 @@
             audioTasksRef.on('value', onAudioTasks, errorHandler);
             videoTasksRef.on('value', onVideoTasks, errorHandler);
             bannerRef.on('value', onBanner, errorHandler);
+            monetagRef.on('value', onMonetag, errorHandler);
             adsRef.on('value', onAds, errorHandler);
             imagesRef.on('value', onImages, errorHandler);
         });
@@ -723,6 +761,7 @@
             audioTasksRef.off('value', onAudioTasks);
             videoTasksRef.off('value', onVideoTasks);
             bannerRef.off('value', onBanner);
+            monetagRef.off('value', onMonetag);
             adsRef.off('value', onAds);
             imagesRef.off('value', onImages);
         };
@@ -892,15 +931,62 @@
         return normalized;
     }
 
+    async function saveMonetagToFirebase(monetagObj) {
+        await ensureFirebaseAuth();
+        const normalized = normalizeMonetagConfig(monetagObj);
+        const db = initFirebase();
+        if (db) {
+            await db.ref('linkopener/monetag').set(normalized);
+        }
+        return normalized;
+    }
+
+    function ensureMonetagSdkLoaded(monetagObj) {
+        try {
+            const doc = global.document;
+            if (!doc || !doc.head) return;
+            const cfg = normalizeMonetagConfig(monetagObj || loadAdminDataLocal().monetag);
+            if (!cfg.active) return;
+            if (typeof global[cfg.sdkFn] === 'function') return;
+
+            const scriptId = `monetag-sdk-${cfg.zoneId}`;
+            if (doc.getElementById(scriptId)) return;
+
+            const s = doc.createElement('script');
+            s.id = scriptId;
+            s.src = 'https://libtl.com/sdk.js';
+            s.setAttribute('data-zone', cfg.zoneId);
+            s.setAttribute('data-sdk', cfg.sdkFn);
+            s.async = true;
+            doc.head.appendChild(s);
+        } catch (err) {
+            console.warn('Monetag SDK load skipped:', err);
+        }
+    }
+
     function getRandomAdLink() {
         const idx = Math.floor(Math.random() * AD_LINKS_POOL.length);
         return AD_LINKS_POOL[idx];
     }
 
     function triggerRewardedAd(onReward) {
+        const local = loadAdminDataLocal();
+        const monetagCfg = normalizeMonetagConfig(local.monetag);
+        if (!monetagCfg.active) {
+            trackAnalyticsEvent('adsWatched', 1);
+            if (typeof onReward === 'function') onReward();
+            return Promise.resolve(true);
+        }
+
+        ensureMonetagSdkLoaded(monetagCfg);
+        const sdkFnName = monetagCfg.sdkFn || 'show_12450494';
+        const sdkFn = typeof global[sdkFnName] === 'function'
+            ? global[sdkFnName]
+            : (typeof global.show_12450494 === 'function' ? global.show_12450494 : null);
+
         try {
-            if (typeof global.show_12450494 === 'function') {
-                return Promise.resolve(global.show_12450494()).then(() => {
+            if (typeof sdkFn === 'function') {
+                return Promise.resolve(sdkFn()).then(() => {
                     if (typeof global.alert === 'function') {
                         global.alert('You have seen an ad!');
                     }
@@ -1191,6 +1277,7 @@
         ITEMS_PER_PAGE,
         AD_LINKS_POOL,
         DEFAULT_STAR_BANNER,
+        DEFAULT_MONETAG_CONFIG,
         initFirebase,
         initTelegramWebApp,
         isTelegramMiniApp,
@@ -1199,6 +1286,7 @@
         isAdminSessionActive,
         setAdminSessionActive,
         normalizeStarBanner,
+        normalizeMonetagConfig,
         normalizeAdminData,
         loadAdminDataLocal,
         saveAdminDataLocal,
@@ -1224,6 +1312,8 @@
         saveImageToFirebase,
         deleteImageFromFirebase,
         saveStarBannerToFirebase,
+        saveMonetagToFirebase,
+        ensureMonetagSdkLoaded,
         getRandomAdLink,
         triggerRewardedAd,
         escapeHtml,

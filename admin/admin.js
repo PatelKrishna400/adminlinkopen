@@ -41,7 +41,7 @@
         } else if (page === 'links') {
             renderAdminLinks();
         } else if (page === 'ads') {
-            renderAdminAds();
+            renderMonetagForm();
         } else if (page === 'images') {
             renderAdminImages();
         }
@@ -596,235 +596,81 @@
         }, 'glass-btn-tint-green');
     }
 
-    // Ads Manager (Firebase + Local Cache)
-    function resetAdEditForm() {
-        editingAdId = null;
-        const titleInput = document.getElementById('new-ad-title');
-        const urlInput = document.getElementById('new-ad-url');
-        const codeInput = document.getElementById('new-ad-code');
-        const placementSelect = document.getElementById('new-ad-placement');
-        const activeCheck = document.getElementById('new-ad-active');
-        const headingEl = document.getElementById('ad-form-heading');
-        const submitBtn = document.getElementById('btn-add-ad');
-        const cancelBtn = document.getElementById('btn-cancel-edit-ad');
-
-        if (titleInput) titleInput.value = '';
-        if (urlInput) urlInput.value = '';
-        if (codeInput) codeInput.value = '';
-        if (placementSelect) placementSelect.value = 'direct';
-        if (activeCheck) activeCheck.checked = true;
-        if (headingEl) headingEl.textContent = 'Add Ad Link';
-        if (submitBtn) submitBtn.textContent = 'Save Ad';
-        if (cancelBtn) cancelBtn.classList.add('hidden');
+    // Monetag Rewarded Ad Config (Firebase + Local Cache — No Saved Ads List)
+    function parseMonetagScriptAttributes(rawScript) {
+        const txt = (rawScript || '').trim();
+        if (!txt) return {};
+        const zoneMatch = txt.match(/data-zone=['"]([^'"]+)['"]/i);
+        const sdkMatch = txt.match(/data-sdk=['"]([^'"]+)['"]/i);
+        return {
+            zoneId: zoneMatch ? zoneMatch[1].trim() : '',
+            sdkFn: sdkMatch ? sdkMatch[1].trim() : ''
+        };
     }
 
-    function startEditAdminAd(adId) {
-        const list = adminData.ads || [];
-        const ad = list.find(item => item.id === adId);
-        if (!ad) return;
+    function renderMonetagForm() {
+        const cfg = Shared.normalizeMonetagConfig(adminData.monetag);
+        const zoneInput = document.getElementById('monetag-zone-input');
+        const sdkInput = document.getElementById('monetag-sdk-input');
+        const scriptInput = document.getElementById('monetag-script-input');
+        const activeInput = document.getElementById('monetag-active-input');
+        const badgeEl = document.getElementById('monetag-live-badge');
 
-        editingAdId = ad.id;
-        const titleInput = document.getElementById('new-ad-title');
-        const urlInput = document.getElementById('new-ad-url');
-        const codeInput = document.getElementById('new-ad-code');
-        const placementSelect = document.getElementById('new-ad-placement');
-        const activeCheck = document.getElementById('new-ad-active');
-        const headingEl = document.getElementById('ad-form-heading');
-        const submitBtn = document.getElementById('btn-add-ad');
-        const cancelBtn = document.getElementById('btn-cancel-edit-ad');
-
-        if (titleInput) titleInput.value = ad.title;
-        if (urlInput) urlInput.value = ad.url;
-        if (codeInput) codeInput.value = ad.code || '';
-        if (placementSelect) placementSelect.value = ad.placement || 'direct';
-        if (activeCheck) activeCheck.checked = ad.active !== false;
-        if (headingEl) headingEl.textContent = 'Edit Ad Link';
-        if (submitBtn) submitBtn.textContent = 'Update Ad';
-        if (cancelBtn) cancelBtn.classList.remove('hidden');
-
-        renderAdminAds();
-    }
-
-    function addOrUpdateAdminAd() {
-        const titleInput = document.getElementById('new-ad-title');
-        const urlInput = document.getElementById('new-ad-url');
-        const codeInput = document.getElementById('new-ad-code');
-        const placementSelect = document.getElementById('new-ad-placement');
-        const activeCheck = document.getElementById('new-ad-active');
-
-        const title = titleInput ? titleInput.value.trim() : '';
-        const url = urlInput ? urlInput.value.trim() : '';
-        const code = codeInput ? codeInput.value.trim() : '';
-        const placement = placementSelect ? placementSelect.value : 'direct';
-        const active = activeCheck ? activeCheck.checked : true;
-
-        if (!title || !url) {
-            Shared.showToast('Enter Ad Title and Ad URL', 'error');
-            return;
+        if (zoneInput) zoneInput.value = cfg.zoneId;
+        if (sdkInput) sdkInput.value = cfg.sdkFn;
+        if (scriptInput) scriptInput.value = cfg.scriptCode;
+        if (activeInput) activeInput.checked = cfg.active !== false;
+        if (badgeEl) {
+            badgeEl.textContent = cfg.active !== false ? `Active (${cfg.sdkFn})` : 'Paused';
         }
-        if (!Shared.isHttpUrl(url)) {
-            Shared.showToast('Ad URL must start with http:// or https://', 'error');
+    }
+
+    async function saveMonetagSettings() {
+        const zoneInput = document.getElementById('monetag-zone-input');
+        const sdkInput = document.getElementById('monetag-sdk-input');
+        const scriptInput = document.getElementById('monetag-script-input');
+        const activeInput = document.getElementById('monetag-active-input');
+
+        const scriptCode = scriptInput ? scriptInput.value.trim() : '';
+        const parsed = parseMonetagScriptAttributes(scriptCode);
+        const zoneId = (zoneInput ? zoneInput.value.trim() : '') || parsed.zoneId;
+        const sdkFn = (sdkInput ? sdkInput.value.trim() : '') || parsed.sdkFn || (zoneId ? `show_${zoneId}` : '');
+        const active = activeInput ? activeInput.checked : true;
+
+        if (!zoneId || !sdkFn) {
+            Shared.showToast('Enter Monetag Zone ID and SDK Function', 'error');
             return;
         }
 
-        const wasEdit = Boolean(editingAdId);
-        let targetAd = null;
-        adminData.ads = adminData.ads || [];
+        const nextCfg = Shared.normalizeMonetagConfig({
+            zoneId,
+            sdkFn,
+            scriptCode: scriptCode || `<script src="https://libtl.com/sdk.js" data-zone="${zoneId}" data-sdk="${sdkFn}" async><\/script>`,
+            active
+        });
 
-        if (wasEdit) {
-            const idx = adminData.ads.findIndex(item => item.id === editingAdId);
-            if (idx === -1) {
-                resetAdEditForm();
-                Shared.showToast('Ad no longer exists', 'error');
-                return;
-            }
-            targetAd = {
-                ...adminData.ads[idx],
-                title,
-                url,
-                code,
-                placement,
-                active,
-                updatedAt: Date.now()
-            };
-            adminData.ads[idx] = targetAd;
-        } else {
-            targetAd = {
-                id: `ad_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                title,
-                url,
-                code,
-                placement,
-                active,
-                createdAt: Date.now(),
-                updatedAt: Date.now()
-            };
-            adminData.ads.unshift(targetAd);
-            adminAdsPage = 1;
-        }
+        adminData.monetag = nextCfg;
+        adminData = Shared.saveAdminDataLocal(adminData);
+        renderMonetagForm();
 
-        resetAdEditForm();
-        renderAdminAds();
-        persistAdminSync(
-            () => Shared.saveAdToFirebase(targetAd),
-            wasEdit ? 'Ad updated in Firebase!' : 'Ad saved to Firebase!',
+        await runRemoteSync(
+            Shared.saveMonetagToFirebase(nextCfg),
+            'Monetag rewarded code saved!',
             'Saved locally (Firebase write error)'
         );
     }
 
-    function toggleAdminAdActive(adId) {
-        const list = adminData.ads || [];
-        const idx = list.findIndex(item => item.id === adId);
-        if (idx === -1) return;
-        const nextAd = {
-            ...list[idx],
-            active: list[idx].active === false,
-            updatedAt: Date.now()
-        };
-        adminData.ads[idx] = nextAd;
-        renderAdminAds();
-        persistAdminSync(
-            () => Shared.saveAdToFirebase(nextAd),
-            nextAd.active ? 'Ad activated' : 'Ad paused',
-            'Updated locally (Firebase error)'
-        );
-    }
-
-    function deleteAdminAd(adId) {
-        adminData.ads = (adminData.ads || []).filter(item => item.id !== adId);
-        if (editingAdId === adId) resetAdEditForm();
-        renderAdminAds();
-        persistAdminSync(
-            () => Shared.deleteAdFromFirebase(adId),
-            'Ad deleted from Firebase',
-            'Deleted locally (Firebase delete error)'
-        );
-    }
-
-    function importDefaultAds() {
-        const existingUrls = new Set((adminData.ads || []).map(a => a.url));
-        const toAdd = (Shared.AD_LINKS_POOL || []).filter(u => !existingUrls.has(u));
-        if (!toAdd.length) {
-            Shared.showToast('Default ad pool already imported', 'info');
-            return;
-        }
-        adminData.ads = adminData.ads || [];
-        const now = Date.now();
-        toAdd.forEach((url, i) => {
-            const adObj = {
-                id: `ad_${now}_${i}_${Math.random().toString(36).slice(2, 5)}`,
-                title: `Direct Ad #${adminData.ads.length + 1}`,
-                url,
-                placement: 'direct',
-                active: true,
-                createdAt: now - i,
-                updatedAt: now
-            };
-            adminData.ads.push(adObj);
-            Shared.saveAdToFirebase(adObj).catch(() => {});
-        });
+    async function resetMonetagSettings() {
+        adminData.monetag = { ...Shared.DEFAULT_MONETAG_CONFIG };
         adminData = Shared.saveAdminDataLocal(adminData);
-        renderAdminAds();
-        Shared.showToast(`Imported ${toAdd.length} default ads!`, 'success');
-    }
+        renderMonetagForm();
 
-    function renderAdminAds() {
-        const listEl = document.getElementById('admin-ads-list');
-        const countEl = document.getElementById('admin-ads-count');
-        const activeCountEl = document.getElementById('admin-ads-active-count');
-        const paginationEl = document.getElementById('admin-ads-pagination');
-        if (!listEl) return;
-
-        const ads = adminData.ads || [];
-        const activeTotal = ads.filter(a => a.active !== false).length;
-        if (countEl) countEl.textContent = String(ads.length);
-        if (activeCountEl) activeCountEl.textContent = String(activeTotal);
-
-        listEl.innerHTML = '';
-        if (!ads.length) {
-            listEl.innerHTML = `<div class="glass-subcard rounded-xl p-3 text-center text-[11px] font-semibold text-slate-500">No ads added yet. Add an ad or import default pool.</div>`;
-            if (paginationEl) paginationEl.innerHTML = '';
-            return;
-        }
-
-        const totalPages = Math.max(1, Math.ceil(ads.length / Shared.ITEMS_PER_PAGE));
-        if (adminAdsPage > totalPages) adminAdsPage = totalPages;
-        const start = (adminAdsPage - 1) * Shared.ITEMS_PER_PAGE;
-        const pageItems = ads.slice(start, start + Shared.ITEMS_PER_PAGE);
-
-        pageItems.forEach(item => {
-            const row = document.createElement('div');
-            const isEditing = editingAdId === item.id;
-            const isActive = item.active !== false;
-            row.className = `glass-subcard rounded-xl p-2 flex items-center justify-between gap-2 ${isEditing ? 'admin-edit-highlight' : ''}`;
-            const safeId = Shared.escapeHtml(item.id);
-            row.innerHTML = `
-                <div class="min-w-0 flex-1 leading-tight">
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-xs font-extrabold text-slate-900 truncate">${Shared.escapeHtml(item.title)}</span>
-                        <span class="glass-pill-orange px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase">${Shared.escapeHtml(item.placement || 'direct')}</span>
-                    </div>
-                    <div class="text-[10px] font-medium text-slate-600 truncate mt-0.5">${Shared.escapeHtml(item.url)}</div>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" data-toggle-ad="${safeId}" title="${isActive ? 'Pause Ad' : 'Activate Ad'}" class="glass-btn ${isActive ? 'glass-btn-green bg-green-600 text-white' : 'glass-btn-tint-green bg-slate-100 text-slate-600'} px-2 h-7 rounded-lg text-[10px] font-extrabold">
-                        ${isActive ? 'Active' : 'Paused'}
-                    </button>
-                    <button type="button" data-edit-ad="${safeId}" title="Edit Ad" class="glass-btn glass-btn-green bg-green-600 text-white w-7 h-7 rounded-lg flex items-center justify-center">
-                        <i class="fa-solid fa-pen-to-square text-[10px]"></i>
-                    </button>
-                    <button type="button" data-delete-ad="${safeId}" title="Delete Ad" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 w-7 h-7 rounded-lg flex items-center justify-center">
-                        <i class="fa-solid fa-trash text-[10px]"></i>
-                    </button>
-                </div>
-            `;
-            listEl.appendChild(row);
-        });
-
-        Shared.renderPaginationControls(paginationEl, ads.length, adminAdsPage, (newPage) => {
-            adminAdsPage = newPage;
-            renderAdminAds();
-        }, 'glass-btn-tint-green');
+        await runRemoteSync(
+            Shared.saveMonetagToFirebase(adminData.monetag),
+            'Reset to default Monetag code',
+            'Reset locally (Firebase error)',
+            'info'
+        );
     }
 
     // Image Manager (Firebase + Local Cache)
@@ -1097,11 +943,10 @@
         const cancelEditLinkBtn = document.getElementById('btn-cancel-edit-link');
         const linksListEl = document.getElementById('admin-links-list');
 
-        const genAdCodeBtn = document.getElementById('btn-gen-ad-code');
-        const addAdBtn = document.getElementById('btn-add-ad');
-        const cancelEditAdBtn = document.getElementById('btn-cancel-edit-ad');
-        const importAdsBtn = document.getElementById('btn-import-default-ads');
-        const adsListEl = document.getElementById('admin-ads-list');
+        const saveMonetagBtn = document.getElementById('btn-save-monetag');
+        const resetMonetagBtn = document.getElementById('btn-reset-monetag');
+        const monetagScriptInput = document.getElementById('monetag-script-input');
+        const monetagZoneInput = document.getElementById('monetag-zone-input');
 
         const genImageCodeBtn = document.getElementById('btn-gen-image-code');
         const imageUrlInput = document.getElementById('new-image-url');
@@ -1212,38 +1057,22 @@
             });
         }
 
-        if (genAdCodeBtn) {
-            genAdCodeBtn.addEventListener('click', () => {
-                const input = document.getElementById('new-ad-code');
-                if (input) input.value = 'ad-' + Math.floor(100 + Math.random() * 900);
+        if (saveMonetagBtn) saveMonetagBtn.addEventListener('click', saveMonetagSettings);
+        if (resetMonetagBtn) resetMonetagBtn.addEventListener('click', resetMonetagSettings);
+        if (monetagScriptInput) {
+            monetagScriptInput.addEventListener('input', (e) => {
+                const parsed = parseMonetagScriptAttributes(e.target.value);
+                if (parsed.zoneId && monetagZoneInput) monetagZoneInput.value = parsed.zoneId;
+                const sdkInput = document.getElementById('monetag-sdk-input');
+                if (parsed.sdkFn && sdkInput) sdkInput.value = parsed.sdkFn;
             });
         }
-        if (addAdBtn) addAdBtn.addEventListener('click', addOrUpdateAdminAd);
-        if (cancelEditAdBtn) {
-            cancelEditAdBtn.addEventListener('click', () => {
-                resetAdEditForm();
-                renderAdminAds();
-            });
-        }
-        if (importAdsBtn) importAdsBtn.addEventListener('click', importDefaultAds);
-        if (adsListEl) {
-            adsListEl.addEventListener('click', (event) => {
-                const toggleBtn = event.target.closest('[data-toggle-ad]');
-                if (toggleBtn) {
-                    const adId = toggleBtn.getAttribute('data-toggle-ad');
-                    if (adId) toggleAdminAdActive(adId);
-                    return;
-                }
-                const editBtn = event.target.closest('[data-edit-ad]');
-                if (editBtn) {
-                    const adId = editBtn.getAttribute('data-edit-ad');
-                    if (adId) startEditAdminAd(adId);
-                    return;
-                }
-                const delBtn = event.target.closest('[data-delete-ad]');
-                if (delBtn) {
-                    const adId = delBtn.getAttribute('data-delete-ad');
-                    if (adId) deleteAdminAd(adId);
+        if (monetagZoneInput) {
+            monetagZoneInput.addEventListener('input', (e) => {
+                const z = e.target.value.trim();
+                const sdkInput = document.getElementById('monetag-sdk-input');
+                if (z && sdkInput && (!sdkInput.value.trim() || /^show_\d+$/.test(sdkInput.value.trim()))) {
+                    sdkInput.value = `show_${z}`;
                 }
             });
         }
@@ -1327,6 +1156,18 @@
         }
     }
 
+    function calcBucketEarnings(bucket) {
+        if (!bucket) return 0;
+        const adsUsd = (bucket.adsWatched || 0) * 0.001;
+        const taskUsd = ((bucket.audioCompleted || 0) + (bucket.videoCompleted || 0) + (bucket.imageCompleted || 0)) * 0.004;
+        // Star tasks and Link opens are NOT counted in earnings
+        return adsUsd + taskUsd;
+    }
+
+    function formatUsd(amount) {
+        return `$${(Number(amount) || 0).toFixed(3)}`;
+    }
+
     function renderAdminDashboard() {
         const setTxt = (id, val) => {
             const el = document.getElementById(id);
@@ -1337,6 +1178,11 @@
         const d7 = analyticsSummary.last7Days || {};
         const d30 = analyticsSummary.monthly || {};
         const tot = analyticsSummary.total || {};
+
+        setTxt('dash-earn-today', formatUsd(calcBucketEarnings(today)));
+        setTxt('dash-earn-7d', formatUsd(calcBucketEarnings(d7)));
+        setTxt('dash-earn-30d', formatUsd(calcBucketEarnings(d30)));
+        setTxt('dash-earn-total', formatUsd(calcBucketEarnings(tot)));
 
         const linkOpenSum = (adminData.links || []).reduce((sum, item) => sum + (item.openCount || 0), 0);
         const totalLinksOpened = Math.max(tot.linkOpens || 0, linkOpenSum);
@@ -1379,12 +1225,16 @@
         breakdownEl.innerHTML = '';
         series.slice().reverse().forEach(day => {
             const pct = Math.round(((day.linkOpens || 0) / maxOpens) * 100);
+            const dayUsd = formatUsd(calcBucketEarnings(day));
             const row = document.createElement('div');
             row.className = 'glass-subcard rounded-xl p-2 space-y-1';
             row.innerHTML = `
                 <div class="flex items-center justify-between text-[11px] font-extrabold">
                     <span class="text-slate-800">${Shared.escapeHtml(day.label)} <span class="text-[9px] font-semibold text-slate-400">(${Shared.escapeHtml(day.date)})</span></span>
-                    <span class="text-orange-600">${day.linkOpens || 0} opens</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-green-700">${dayUsd}</span>
+                        <span class="text-orange-600">${day.linkOpens || 0} opens</span>
+                    </div>
                 </div>
                 <div class="w-full h-1.5 rounded-full bg-blue-950/80 overflow-hidden">
                     <div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400" style="width: ${pct}%"></div>
@@ -1422,6 +1272,7 @@
             const audioChanged = JSON.stringify(adminData.audioTasks) !== JSON.stringify(nextData.audioTasks);
             const videoChanged = JSON.stringify(adminData.videoTasks) !== JSON.stringify(nextData.videoTasks);
             const linksChanged = JSON.stringify(adminData.links) !== JSON.stringify(nextData.links);
+            const monetagChanged = JSON.stringify(adminData.monetag) !== JSON.stringify(nextData.monetag);
             const adsChanged = JSON.stringify(adminData.ads) !== JSON.stringify(nextData.ads);
             const imagesChanged = JSON.stringify(adminData.images) !== JSON.stringify(nextData.images);
 
@@ -1442,8 +1293,8 @@
                 renderAdminVideoTasks();
             } else if (page === 'links' && linksChanged) {
                 renderAdminLinks();
-            } else if (page === 'ads' && adsChanged) {
-                renderAdminAds();
+            } else if (page === 'ads' && (monetagChanged || adsChanged)) {
+                renderMonetagForm();
             } else if (page === 'images' && imagesChanged) {
                 renderAdminImages();
             }
