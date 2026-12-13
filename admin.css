@@ -1,0 +1,25 @@
+/* Admin Panel Specific Styles (Orange & Green Simple Glass Edition) */
+
+.admin-full-shell {
+    width: 100%;
+    max-width: 100%;
+    height: 100svh;
+    height: var(--fixed-vh, 100svh);
+    padding: 0;
+    border-left: 0;
+    border-right: 0;
+}
+
+#admin-bottom-nav.hidden {
+    display: none !important;
+}
+
+#admin-bottom-nav a,
+#admin-bottom-nav button {
+    transition: transform 0.15s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.admin-edit-highlight {
+    border-color: rgba(234, 88, 12, 0.55);
+    box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.18);
+}
