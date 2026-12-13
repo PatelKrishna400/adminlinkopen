@@ -31,8 +31,9 @@
         const page = getCurrentPage();
         if (page === 'dashboard') {
             renderAdminDashboard();
-        } else if (page === 'tasks') {
+        } else if (page === 'settings') {
             renderStarBannerForm();
+        } else if (page === 'tasks') {
             renderAdminTasks();
         } else if (page === 'audio') {
             renderAdminAudioTasks();
@@ -1138,7 +1139,7 @@
             ? 'Firebase Live'
             : (source === 'error' ? 'Firebase Blocked' : 'Local Cache');
 
-        ['firebase-status-dashboard', 'firebase-status-tasks', 'firebase-status-audio', 'firebase-status-video', 'firebase-status-links', 'firebase-status-ads', 'firebase-status-images'].forEach(id => {
+        ['firebase-status-dashboard', 'firebase-status-settings', 'firebase-status-tasks', 'firebase-status-audio', 'firebase-status-video', 'firebase-status-links', 'firebase-status-ads', 'firebase-status-images'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.textContent = badgeText;
         });
@@ -1282,10 +1283,11 @@
             const page = getCurrentPage();
             if (page === 'dashboard') {
                 renderAdminDashboard();
-            } else if (page === 'tasks') {
+            } else if (page === 'settings') {
                 const activeEl = document.activeElement;
                 const editingBanner = activeEl && typeof activeEl.id === 'string' && activeEl.id.startsWith('banner-');
                 if (bannerChanged && !editingBanner) renderStarBannerForm();
+            } else if (page === 'tasks') {
                 if (tasksChanged) renderAdminTasks();
             } else if (page === 'audio' && audioChanged) {
                 renderAdminAudioTasks();
