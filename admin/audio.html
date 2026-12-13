@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
-    <title>LinkOpener — Image Manager (Admin)</title>
+    <title>LinkOpener — Audio Tasks (Admin)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="shared/shared.css?v=20261213">
     <link rel="stylesheet" href="admin.css?v=20261213">
 </head>
-<body data-page="images" class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center bg-white m-0 p-0">
+<body data-page="audio" class="standalone-body min-h-screen w-full overflow-hidden flex items-center justify-center bg-white m-0 p-0">
 
     <div id="admin-shell" class="admin-full-shell glass-shell flex flex-col overflow-hidden relative rounded-none">
 
@@ -38,7 +38,7 @@
                 </div>
                 <div>
                     <h1 class="text-xs font-black tracking-tight text-slate-900 leading-none">LinkOpener</h1>
-                    <span class="text-[8px] font-extrabold text-orange-600 uppercase tracking-wider block mt-0.5">Admin — Images</span>
+                    <span class="text-[8px] font-extrabold text-orange-600 uppercase tracking-wider block mt-0.5">Admin — Audio Tasks</span>
                 </div>
             </div>
 
@@ -72,37 +72,28 @@
                         <p id="admin-firebase-notice-desc" class="text-[10px] leading-snug text-red-700"></p>
                     </div>
 
-                    <!-- Image Manager -->
-                    <div id="admin-tab-images" class="space-y-2.5 md:space-y-0 md:grid md:grid-cols-12 md:gap-4 md:items-start">
+                    <!-- Audio Tasks Manager -->
+                    <div id="admin-tab-audio" class="space-y-2.5 md:space-y-0 md:grid md:grid-cols-12 md:gap-4 md:items-start">
                         <div class="glass-card rounded-2xl p-3 space-y-2 md:col-span-5">
                             <div class="flex items-center justify-between gap-2">
                                 <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-image text-orange-600"></i>
-                                    <span id="image-form-heading">Add Image Asset</span>
+                                    <i class="fa-solid fa-headphones text-orange-600"></i>
+                                    <span id="audio-form-heading">Add Audio Task (Steps 2-4)</span>
                                 </h3>
-                                <span id="firebase-status-images" class="glass-pill-orange text-[9px] font-extrabold px-2 py-0.5 rounded-lg">Cloud DB</span>
+                                <span id="firebase-status-audio" class="glass-pill-orange text-[9px] font-extrabold px-2 py-0.5 rounded-lg">Cloud DB</span>
                             </div>
-                            <input type="text" id="new-image-title" placeholder="Image Title / Label" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                            <select id="new-image-category" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none">
-                                <option value="banner">Banner</option>
-                                <option value="logo">Logo / Icon</option>
-                                <option value="card">Card Graphic</option>
-                                <option value="promo">Promo / Ad Image</option>
-                            </select>
-                            <input type="url" id="new-image-url" placeholder="Image URL (https://...) or upload below" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                            <label class="glass-subcard rounded-xl px-2.5 py-2 flex items-center justify-center gap-2 text-[11px] font-extrabold text-slate-700 cursor-pointer hover:bg-white/80">
-                                <i class="fa-solid fa-cloud-arrow-up text-orange-600"></i>
-                                <span>Upload Image File</span>
-                                <input type="file" id="new-image-file" accept="image/*" class="hidden" />
-                            </label>
-                            <div id="new-image-preview-box" class="hidden glass-subcard rounded-xl p-2 flex items-center justify-center">
-                                <img id="new-image-preview" alt="Preview" class="max-h-36 rounded-lg object-contain" />
+                            <input type="url" id="new-audio-url" placeholder="Audio Link URL (https://...)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
+                            <div class="flex gap-1.5">
+                                <input type="text" id="new-audio-code" placeholder="Audio Verify Code" class="glass-input flex-1 rounded-xl px-2.5 py-1.5 text-xs font-extrabold text-slate-900 outline-none" />
+                                <button type="button" id="btn-gen-audio-code" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-2.5 rounded-xl text-[11px] font-extrabold">
+                                    Generate
+                                </button>
                             </div>
                             <div class="flex gap-1.5">
-                                <button type="button" id="btn-add-image" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white flex-1 py-2 rounded-xl text-xs font-extrabold">
-                                    Save Image
+                                <button type="button" id="btn-add-audio-task" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white flex-1 py-2 rounded-xl text-xs font-extrabold">
+                                    Add Audio Task
                                 </button>
-                                <button type="button" id="btn-cancel-edit-image" class="hidden glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-3 py-2 rounded-xl text-xs font-extrabold">
+                                <button type="button" id="btn-cancel-edit-audio" class="hidden glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 px-3 py-2 rounded-xl text-xs font-extrabold">
                                     Cancel
                                 </button>
                             </div>
@@ -110,11 +101,11 @@
 
                         <div class="glass-card rounded-2xl p-3 space-y-2 md:col-span-7">
                             <div class="flex items-center justify-between">
-                                <h4 class="text-[11px] font-extrabold text-slate-900">Saved Images</h4>
-                                <span id="admin-images-count" class="glass-pill-orange text-[10px] font-extrabold px-2 py-0.5 rounded-lg">0</span>
+                                <h4 class="text-[11px] font-extrabold text-slate-900">Saved Audio Tasks</h4>
+                                <span id="admin-audio-count" class="glass-pill-orange text-[10px] font-extrabold px-2 py-0.5 rounded-lg">0</span>
                             </div>
-                            <div id="admin-images-list" class="space-y-1.5"></div>
-                            <div id="admin-images-pagination" class="flex items-center justify-between"></div>
+                            <div id="admin-audio-list" class="space-y-1.5"></div>
+                            <div id="admin-audio-pagination" class="flex items-center justify-between"></div>
                         </div>
                     </div>
 
@@ -125,11 +116,11 @@
             <nav id="admin-bottom-nav" class="order-2 md:order-1 glass-bar border-t md:border-t-0 md:border-r px-2 py-1.5 md:p-3 md:w-56 lg:w-60 shrink-0 z-20 md:flex md:flex-col">
                 <span class="hidden md:block text-[10px] font-black uppercase tracking-wider text-orange-600 px-2 pb-2">Admin Menu</span>
                 <div class="grid grid-cols-5 gap-1 md:flex md:flex-col md:gap-2">
-                    <a href="index.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[9px] md:text-xs font-extrabold no-underline">
+                    <a href="../index.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[9px] md:text-xs font-extrabold no-underline">
                         <i class="fa-solid fa-star text-[11px] md:text-sm"></i>
                         <span>Star Tasks</span>
                     </a>
-                    <a href="audio.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[9px] md:text-xs font-extrabold no-underline">
+                    <a href="audio.html" class="glass-btn glass-btn-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[9px] md:text-xs font-extrabold no-underline">
                         <i class="fa-solid fa-headphones text-[11px] md:text-sm"></i>
                         <span>Audio</span>
                     </a>
@@ -141,7 +132,7 @@
                         <i class="fa-solid fa-rectangle-ad text-[11px] md:text-sm"></i>
                         <span>Ads</span>
                     </a>
-                    <a href="images.html" class="glass-btn glass-btn-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[9px] md:text-xs font-extrabold no-underline">
+                    <a href="images.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[9px] md:text-xs font-extrabold no-underline">
                         <i class="fa-solid fa-image text-[11px] md:text-sm"></i>
                         <span>Images</span>
                     </a>
