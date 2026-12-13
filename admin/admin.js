@@ -1386,8 +1386,8 @@
                     <span class="text-slate-800">${Shared.escapeHtml(day.label)} <span class="text-[9px] font-semibold text-slate-400">(${Shared.escapeHtml(day.date)})</span></span>
                     <span class="text-orange-600">${day.linkOpens || 0} opens</span>
                 </div>
-                <div class="w-full h-1.5 rounded-full bg-orange-100 overflow-hidden">
-                    <div class="h-full rounded-full bg-gradient-to-r from-orange-500 to-green-600" style="width: ${pct}%"></div>
+                <div class="w-full h-1.5 rounded-full bg-blue-950/80 overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400" style="width: ${pct}%"></div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-[9px] font-bold text-slate-600">
                     <span>Ads: <strong class="text-slate-900">${day.adsWatched || 0}</strong></span>
