@@ -42,19 +42,6 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-1.5">
-                <div class="glass-card px-2.5 py-1 rounded-xl flex items-center gap-1.5 text-[11px] font-extrabold">
-                    <span class="flex items-center gap-1 text-amber-600">
-                        <i class="fa-solid fa-star text-amber-500 text-[10px]"></i>
-                        <span id="header-stars-count">0</span>
-                    </span>
-                    <span class="text-slate-300">|</span>
-                    <span class="flex items-center gap-1 text-orange-600">
-                        <i class="fa-solid fa-coins text-amber-500 text-[10px]"></i>
-                        <span id="header-coins-count">0</span>
-                    </span>
-                </div>
-            </div>
         </header>
 
         <!-- Responsive Body Layout: Desktop Left Sidebar + Mobile Bottom Bar -->
@@ -110,27 +97,6 @@
                             <div id="admin-tasks-list" class="space-y-1.5"></div>
                             <div id="admin-tasks-pagination" class="flex items-center justify-between"></div>
                         </div>
-
-                        <!-- Edit Star Earning Task Banner Card -->
-                        <div class="glass-card rounded-2xl p-3 md:p-4 space-y-1.5">
-                            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
-                                <i class="fa-solid fa-panorama text-orange-600"></i>
-                                Edit Star Earning Task Banner
-                            </h3>
-                            <input type="text" id="banner-badge-input" placeholder="Badge Text (e.g. +50 Stars / Task)" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                            <input type="text" id="banner-title-input" placeholder="Home Banner Title" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                            <input type="text" id="banner-subtitle-input" placeholder="Home Banner Subtitle" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none" />
-                            <input type="text" id="banner-gift-title-input" placeholder="Tasks Page Banner Title" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 outline-none" />
-                            <input type="text" id="banner-gift-subtitle-input" placeholder="Tasks Page Banner Subtitle" class="glass-input w-full rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none" />
-                            <div class="grid grid-cols-2 gap-1.5 pt-0.5">
-                                <button type="button" id="btn-reset-star-banner" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 py-2 rounded-xl text-xs font-extrabold">
-                                    Reset Default
-                                </button>
-                                <button type="button" id="btn-save-star-banner" class="glass-btn glass-btn-green bg-green-600 bg-gradient-to-br from-green-500 to-green-700 text-white py-2 rounded-xl text-xs font-extrabold">
-                                    Save Banner
-                                </button>
-                            </div>
-                        </div>
                     </div>
 
                 </div>
@@ -139,7 +105,7 @@
             <!-- Fixed Menu Order: Dash, Links, Star, Audio, Video, Image, Ads -->
             <nav id="admin-bottom-nav" class="order-2 md:order-1 glass-bar border-t md:border-t-0 md:border-r px-1 py-1.5 md:p-3 md:w-56 lg:w-60 shrink-0 z-20 md:flex md:flex-col">
                 <span class="hidden md:block text-[10px] font-black uppercase tracking-wider text-orange-600 px-2 pb-2">Admin Menu</span>
-                <div class="grid grid-cols-7 gap-0.5 md:flex md:flex-col md:gap-2">
+                <div class="grid grid-cols-8 gap-0.5 md:flex md:flex-col md:gap-2">
                     <a href="admin/dashboard.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-0.5 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[8px] md:text-xs font-extrabold no-underline">
                         <i class="fa-solid fa-chart-line text-[10px] md:text-sm"></i>
                         <span>Dash</span>
@@ -164,9 +130,13 @@
                         <i class="fa-solid fa-image text-[11px] md:text-sm"></i>
                         <span>Image</span>
                     </a>
-                    <a href="admin/ads.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-1 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[8px] md:text-xs font-extrabold no-underline">
-                        <i class="fa-solid fa-rectangle-ad text-[11px] md:text-sm"></i>
+                    <a href="admin/ads.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-0.5 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[8px] md:text-xs font-extrabold no-underline">
+                        <i class="fa-solid fa-rectangle-ad text-[10px] md:text-sm"></i>
                         <span>Ads</span>
+                    </a>
+                    <a href="admin/settings.html" class="glass-btn glass-btn-tint-green py-1.5 md:py-2.5 px-0.5 md:px-3 rounded-xl flex flex-col md:flex-row items-center md:justify-start gap-0.5 md:gap-2.5 text-[8px] md:text-xs font-extrabold no-underline">
+                        <i class="fa-solid fa-gear text-[10px] md:text-sm"></i>
+                        <span>Setting</span>
                     </a>
                 </div>
             </nav>
