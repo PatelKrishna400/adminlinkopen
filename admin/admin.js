@@ -9,6 +9,7 @@
 
     let adminData = Shared.loadAdminDataLocal();
     let userProgress = Shared.loadUserProgress();
+    let analyticsSummary = Shared.summarizeAnalytics(Shared.loadAnalyticsLocal());
     let adminTasksPage = 1;
     let adminAudioPage = 1;
     let adminVideoPage = 1;
@@ -28,7 +29,9 @@
 
     function renderCurrentPage() {
         const page = getCurrentPage();
-        if (page === 'tasks') {
+        if (page === 'dashboard') {
+            renderAdminDashboard();
+        } else if (page === 'tasks') {
             renderStarBannerForm();
             renderAdminTasks();
         } else if (page === 'audio') {
@@ -1306,7 +1309,7 @@
             ? 'Firebase Live'
             : (source === 'error' ? 'Firebase Blocked' : 'Local Cache');
 
-        ['firebase-status-tasks', 'firebase-status-audio', 'firebase-status-video', 'firebase-status-links', 'firebase-status-ads', 'firebase-status-images'].forEach(id => {
+        ['firebase-status-dashboard', 'firebase-status-tasks', 'firebase-status-audio', 'firebase-status-video', 'firebase-status-links', 'firebase-status-ads', 'firebase-status-images'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.textContent = badgeText;
         });
@@ -1324,10 +1327,94 @@
         }
     }
 
+    function renderAdminDashboard() {
+        const setTxt = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = String(val);
+        };
+
+        const today = analyticsSummary.today || {};
+        const d7 = analyticsSummary.last7Days || {};
+        const d30 = analyticsSummary.monthly || {};
+        const tot = analyticsSummary.total || {};
+
+        const linkOpenSum = (adminData.links || []).reduce((sum, item) => sum + (item.openCount || 0), 0);
+        const totalLinksOpened = Math.max(tot.linkOpens || 0, linkOpenSum);
+
+        setTxt('dash-links-today', today.linkOpens || 0);
+        setTxt('dash-links-7d', d7.linkOpens || 0);
+        setTxt('dash-links-30d', d30.linkOpens || 0);
+        setTxt('dash-links-total', totalLinksOpened);
+
+        setTxt('dash-ads-today', today.adsWatched || 0);
+        setTxt('dash-ads-7d', d7.adsWatched || 0);
+        setTxt('dash-ads-30d', d30.adsWatched || 0);
+        setTxt('dash-ads-total', tot.adsWatched || 0);
+
+        setTxt('dash-audio-today', today.audioCompleted || 0);
+        setTxt('dash-audio-7d', d7.audioCompleted || 0);
+        setTxt('dash-audio-30d', d30.audioCompleted || 0);
+        setTxt('dash-audio-total', `${tot.audioCompleted || 0} total`);
+
+        setTxt('dash-video-today', today.videoCompleted || 0);
+        setTxt('dash-video-7d', d7.videoCompleted || 0);
+        setTxt('dash-video-30d', d30.videoCompleted || 0);
+        setTxt('dash-video-total', `${tot.videoCompleted || 0} total`);
+
+        setTxt('dash-image-today', today.imageCompleted || 0);
+        setTxt('dash-image-7d', d7.imageCompleted || 0);
+        setTxt('dash-image-30d', d30.imageCompleted || 0);
+        setTxt('dash-image-total', `${tot.imageCompleted || 0} total`);
+
+        setTxt('dash-star-today', today.starCompleted || 0);
+        setTxt('dash-star-7d', d7.starCompleted || 0);
+        setTxt('dash-star-30d', d30.starCompleted || 0);
+        setTxt('dash-star-total', `${tot.starCompleted || 0} total`);
+
+        const breakdownEl = document.getElementById('dash-7d-breakdown');
+        if (!breakdownEl) return;
+        const series = analyticsSummary.dailySeries || [];
+        const maxOpens = Math.max(1, ...series.map(s => s.linkOpens || 0));
+
+        breakdownEl.innerHTML = '';
+        series.slice().reverse().forEach(day => {
+            const pct = Math.round(((day.linkOpens || 0) / maxOpens) * 100);
+            const row = document.createElement('div');
+            row.className = 'glass-subcard rounded-xl p-2 space-y-1';
+            row.innerHTML = `
+                <div class="flex items-center justify-between text-[11px] font-extrabold">
+                    <span class="text-slate-800">${Shared.escapeHtml(day.label)} <span class="text-[9px] font-semibold text-slate-400">(${Shared.escapeHtml(day.date)})</span></span>
+                    <span class="text-orange-600">${day.linkOpens || 0} opens</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-orange-100 overflow-hidden">
+                    <div class="h-full rounded-full bg-gradient-to-r from-orange-500 to-green-600" style="width: ${pct}%"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-[9px] font-bold text-slate-600">
+                    <span>Ads: <strong class="text-slate-900">${day.adsWatched || 0}</strong></span>
+                    <span>• Audio: <strong class="text-slate-900">${day.audioCompleted || 0}</strong></span>
+                    <span>• Video: <strong class="text-slate-900">${day.videoCompleted || 0}</strong></span>
+                    <span>• Image: <strong class="text-slate-900">${day.imageCompleted || 0}</strong></span>
+                    <span>• Star: <strong class="text-slate-900">${day.starCompleted || 0}</strong></span>
+                </div>
+            `;
+            breakdownEl.appendChild(row);
+        });
+    }
+
     global.addEventListener('DOMContentLoaded', () => {
         bindEvents();
         Shared.updateHeaderBalances(userProgress);
         renderCurrentPage();
+
+        if (getCurrentPage() === 'dashboard' && typeof Shared.subscribeAnalyticsData === 'function') {
+            Shared.subscribeAnalyticsData((summary, source) => {
+                analyticsSummary = summary;
+                updateFirebaseSyncUI(source, null);
+                renderAdminDashboard();
+            }, (err) => {
+                updateFirebaseSyncUI('error', err);
+            });
+        }
 
         Shared.subscribeAdminData((nextData, source) => {
             const bannerChanged = JSON.stringify(adminData.starBanner) !== JSON.stringify(nextData.starBanner);
@@ -1342,7 +1429,9 @@
             updateFirebaseSyncUI(source, null);
 
             const page = getCurrentPage();
-            if (page === 'tasks') {
+            if (page === 'dashboard') {
+                renderAdminDashboard();
+            } else if (page === 'tasks') {
                 const activeEl = document.activeElement;
                 const editingBanner = activeEl && typeof activeEl.id === 'string' && activeEl.id.startsWith('banner-');
                 if (bannerChanged && !editingBanner) renderStarBannerForm();

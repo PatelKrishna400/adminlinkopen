@@ -3,6 +3,7 @@
 
     const STORAGE_KEY = 'linkopener_tma_state_v2';
     const USER_PROGRESS_KEY = 'linkopener_user_progress_v2';
+    const ANALYTICS_KEY = 'linkopener_analytics_daily_v1';
     const ADMIN_SESSION_KEY = 'linkopener_admin_session_v1';
     const ITEMS_PER_PAGE = 10;
     const ADMIN_AUTH_SALT = 'e3bd076aea626bb541c4fd523a3ee4df';
@@ -809,6 +810,7 @@
                 console.warn('Firebase openCount update failed:', err && err.message ? err.message : err);
             }
         }
+        trackAnalyticsEvent('linkOpens', 1);
     }
 
     async function saveTaskNodeToFirebase(nodeName, taskObj) {
@@ -930,6 +932,7 @@
                     if (typeof global.alert === 'function') {
                         global.alert('You have seen an ad!');
                     }
+                    trackAnalyticsEvent('adsWatched', 1);
                     if (typeof onReward === 'function') onReward();
                     return true;
                 }).catch(err => {
@@ -944,8 +947,184 @@
             return Promise.resolve(false);
         }
 
+        trackAnalyticsEvent('adsWatched', 1);
         if (typeof onReward === 'function') onReward();
         return Promise.resolve(true);
+    }
+
+    const ANALYTICS_METRICS = [
+        'linkOpens',
+        'adsWatched',
+        'audioCompleted',
+        'videoCompleted',
+        'imageCompleted',
+        'starCompleted'
+    ];
+
+    function getDateKey(offsetDays = 0) {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        if (offsetDays) d.setDate(d.getDate() + offsetDays);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function emptyAnalyticsBucket() {
+        return {
+            linkOpens: 0,
+            adsWatched: 0,
+            audioCompleted: 0,
+            videoCompleted: 0,
+            imageCompleted: 0,
+            starCompleted: 0
+        };
+    }
+
+    function normalizeAnalyticsDay(raw) {
+        const out = emptyAnalyticsBucket();
+        if (!raw || typeof raw !== 'object') return out;
+        ANALYTICS_METRICS.forEach(key => {
+            const val = Number(raw[key]);
+            out[key] = Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+        });
+        return out;
+    }
+
+    function loadAnalyticsLocal() {
+        try {
+            const raw = global.localStorage.getItem(ANALYTICS_KEY);
+            if (!raw) return {};
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object') return {};
+            const cleaned = {};
+            Object.entries(parsed).forEach(([dateKey, dayVal]) => {
+                if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+                    cleaned[dateKey] = normalizeAnalyticsDay(dayVal);
+                }
+            });
+            return cleaned;
+        } catch (err) {
+            return {};
+        }
+    }
+
+    function saveAnalyticsLocal(dailyMap) {
+        try {
+            global.localStorage.setItem(ANALYTICS_KEY, JSON.stringify(dailyMap || {}));
+        } catch (err) {
+            // ignore
+        }
+    }
+
+    async function trackAnalyticsEvent(metricName, amount = 1) {
+        if (!ANALYTICS_METRICS.includes(metricName)) return;
+        const inc = Math.max(1, Math.floor(Number(amount) || 1));
+        const todayKey = getDateKey(0);
+
+        const local = loadAnalyticsLocal();
+        const dayBucket = normalizeAnalyticsDay(local[todayKey]);
+        dayBucket[metricName] = (dayBucket[metricName] || 0) + inc;
+        local[todayKey] = dayBucket;
+        saveAnalyticsLocal(local);
+
+        try {
+            await ensureFirebaseAuth();
+            const db = initFirebase();
+            if (db) {
+                await db.ref(`linkopener/analytics/daily/${todayKey}/${metricName}`).transaction(curr => (curr || 0) + inc);
+            }
+        } catch (err) {
+            console.warn('Analytics sync skipped:', err && err.message ? err.message : err);
+        }
+    }
+
+    function summarizeAnalytics(dailyMap) {
+        const safeMap = dailyMap && typeof dailyMap === 'object' ? dailyMap : {};
+        const todayKey = getDateKey(0);
+        const last7Set = new Set();
+        const last30Set = new Set();
+        for (let i = 0; i < 30; i++) {
+            const k = getDateKey(-i);
+            last30Set.add(k);
+            if (i < 7) last7Set.add(k);
+        }
+
+        const today = normalizeAnalyticsDay(safeMap[todayKey]);
+        const last7Days = emptyAnalyticsBucket();
+        const monthly = emptyAnalyticsBucket();
+        const total = emptyAnalyticsBucket();
+
+        Object.entries(safeMap).forEach(([dateKey, rawDay]) => {
+            const day = normalizeAnalyticsDay(rawDay);
+            ANALYTICS_METRICS.forEach(m => {
+                total[m] += day[m];
+                if (last30Set.has(dateKey)) monthly[m] += day[m];
+                if (last7Set.has(dateKey)) last7Days[m] += day[m];
+            });
+        });
+
+        const dailySeries = [];
+        for (let i = 6; i >= 0; i--) {
+            const dateKey = getDateKey(-i);
+            const d = new Date();
+            d.setHours(0, 0, 0, 0);
+            d.setDate(d.getDate() - i);
+            const label = i === 0
+                ? 'Today'
+                : d.toLocaleDateString(undefined, { weekday: 'short' });
+            dailySeries.push({
+                date: dateKey,
+                label,
+                ...normalizeAnalyticsDay(safeMap[dateKey])
+            });
+        }
+
+        return { today, last7Days, monthly, total, dailySeries };
+    }
+
+    function subscribeAnalyticsData(onData, onError) {
+        const db = initFirebase();
+        if (!db) {
+            if (typeof onData === 'function') onData(summarizeAnalytics(loadAnalyticsLocal()), 'local');
+            return function () {};
+        }
+
+        const ref = db.ref('linkopener/analytics/daily');
+        let initialEmitted = false;
+
+        const onVal = snap => {
+            initialEmitted = true;
+            const raw = snap.val() || {};
+            const normalizedMap = {};
+            Object.entries(raw).forEach(([dateKey, dayVal]) => {
+                if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+                    normalizedMap[dateKey] = normalizeAnalyticsDay(dayVal);
+                }
+            });
+            saveAnalyticsLocal(normalizedMap);
+            if (typeof onData === 'function') onData(summarizeAnalytics(normalizedMap), 'firebase');
+        };
+
+        const onErr = err => {
+            console.warn('Firebase analytics read error:', err && err.message ? err.message : err);
+            if (!initialEmitted && typeof onData === 'function') {
+                onData(summarizeAnalytics(loadAnalyticsLocal()), 'local');
+            }
+            if (typeof onError === 'function') onError(err);
+        };
+
+        let unsubscribed = false;
+        ensureFirebaseAuth().finally(() => {
+            if (unsubscribed) return;
+            ref.on('value', onVal, onErr);
+        });
+
+        return function unsubscribe() {
+            unsubscribed = true;
+            ref.off('value', onVal);
+        };
     }
 
     function escapeHtml(str) {
@@ -1058,6 +1237,10 @@
         saveLinkToFirebase,
         deleteLinkFromFirebase,
         incrementLinkOpenCount,
+        trackAnalyticsEvent,
+        loadAnalyticsLocal,
+        summarizeAnalytics,
+        subscribeAnalyticsData,
         saveTaskToFirebase,
         deleteTaskFromFirebase,
         saveAudioTaskToFirebase,
