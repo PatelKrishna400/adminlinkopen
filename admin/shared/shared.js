@@ -895,8 +895,26 @@
         return deleteTaskNodeFromFirebase('ads', adId);
     }
 
-    function saveImageToFirebase(imgObj) {
-        return saveTaskNodeToFirebase('images', imgObj);
+    async function saveImageToFirebase(imgObj) {
+        await ensureFirebaseAuth();
+        const db = initFirebase();
+        const cleanCode = typeof imgObj.code === 'string' ? imgObj.code.trim() : '';
+        const cleanTitle = typeof imgObj.title === 'string' && imgObj.title.trim()
+            ? imgObj.title.trim()
+            : (cleanCode || 'Image Task');
+        const payload = {
+            id: imgObj.id,
+            title: cleanTitle,
+            url: imgObj.url,
+            code: cleanCode,
+            category: typeof imgObj.category === 'string' && imgObj.category.trim() ? imgObj.category.trim() : 'image',
+            createdAt: imgObj.createdAt || Date.now(),
+            updatedAt: Date.now()
+        };
+        if (db) {
+            await db.ref(`linkopener/images/${payload.id}`).set(payload);
+        }
+        return payload;
     }
 
     function deleteImageFromFirebase(imgId) {

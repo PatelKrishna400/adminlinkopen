@@ -36,9 +36,9 @@
         }
       },
       "images": {
-        ".indexOn": ["createdAt"],
+        ".indexOn": ["createdAt", "category"],
         "$imageId": {
-          ".validate": "newData.hasChildren(['id', 'url', 'code']) || !newData.exists()"
+          ".validate": "newData.hasChildren(['id', 'title', 'url']) || !newData.exists()"
         }
       },
       "starBanner": {
