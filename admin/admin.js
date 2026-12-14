@@ -8,19 +8,16 @@
     Shared.initFirebase();
 
     let adminData = Shared.loadAdminDataLocal();
-    let userProgress = Shared.loadUserProgress();
     let analyticsSummary = Shared.summarizeAnalytics(Shared.loadAnalyticsLocal());
     let adminTasksPage = 1;
     let adminAudioPage = 1;
     let adminVideoPage = 1;
     let adminLinksPage = 1;
-    let adminAdsPage = 1;
     let adminImagesPage = 1;
     let editingTaskId = null;
     let editingAudioId = null;
     let editingVideoId = null;
     let editingLinkId = null;
-    let editingAdId = null;
     let editingImageId = null;
 
     function getCurrentPage() {
@@ -75,43 +72,67 @@
         }
     }
 
+    async function withButtonLock(btnOrId, busyText, fn) {
+        const btn = typeof btnOrId === 'string' ? document.getElementById(btnOrId) : btnOrId;
+        if (btn && btn.dataset.busy === '1') return;
+        const origText = btn ? btn.textContent : '';
+        if (btn) {
+            btn.dataset.busy = '1';
+            btn.disabled = true;
+            if (busyText) btn.textContent = busyText;
+        }
+        try {
+            await fn();
+        } finally {
+            if (btn) {
+                delete btn.dataset.busy;
+                btn.disabled = false;
+                if (origText) btn.textContent = origText;
+            }
+        }
+    }
+
     async function saveStarBannerSettings() {
-        const badgeEl = document.getElementById('banner-badge-input');
-        const titleEl = document.getElementById('banner-title-input');
-        const subEl = document.getElementById('banner-subtitle-input');
-        const giftTitleEl = document.getElementById('banner-gift-title-input');
-        const giftSubEl = document.getElementById('banner-gift-subtitle-input');
+        await withButtonLock('btn-save-star-banner', 'Saving...', async () => {
+            const badgeEl = document.getElementById('banner-badge-input');
+            const titleEl = document.getElementById('banner-title-input');
+            const subEl = document.getElementById('banner-subtitle-input');
+            const giftTitleEl = document.getElementById('banner-gift-title-input');
+            const giftSubEl = document.getElementById('banner-gift-subtitle-input');
 
-        const nextBanner = Shared.normalizeStarBanner({
-            badge: badgeEl ? badgeEl.value : '',
-            title: titleEl ? titleEl.value : '',
-            subtitle: subEl ? subEl.value : '',
-            giftTitle: giftTitleEl ? giftTitleEl.value : '',
-            giftSubtitle: giftSubEl ? giftSubEl.value : ''
+            const nextBanner = Shared.normalizeStarBanner({
+                badge: badgeEl ? badgeEl.value : '',
+                title: titleEl ? titleEl.value : '',
+                subtitle: subEl ? subEl.value : '',
+                giftTitle: giftTitleEl ? giftTitleEl.value : '',
+                giftSubtitle: giftSubEl ? giftSubEl.value : ''
+            });
+
+            adminData.starBanner = nextBanner;
+            adminData = Shared.saveAdminDataLocal(adminData);
+            renderStarBannerForm();
+
+            await runRemoteSync(
+                Shared.saveStarBannerToFirebase(nextBanner),
+                'Star Task Banner saved to Firebase!',
+                'Saved locally (Firebase write denied or offline)'
+            );
         });
-
-        adminData.starBanner = nextBanner;
-        adminData = Shared.saveAdminDataLocal(adminData);
-        renderStarBannerForm();
-
-        await runRemoteSync(
-            Shared.saveStarBannerToFirebase(nextBanner),
-            'Star Task Banner saved to Firebase!',
-            'Saved locally (Firebase write denied or offline)'
-        );
     }
 
     async function resetStarBannerSettings() {
-        adminData.starBanner = { ...Shared.DEFAULT_STAR_BANNER };
-        adminData = Shared.saveAdminDataLocal(adminData);
-        renderStarBannerForm();
+        await withButtonLock('btn-reset-star-banner', 'Resetting...', async () => {
+            adminData.starBanner = { ...Shared.DEFAULT_STAR_BANNER };
+            adminData = Shared.saveAdminDataLocal(adminData);
+            renderStarBannerForm();
 
-        await runRemoteSync(
-            Shared.saveStarBannerToFirebase(adminData.starBanner),
-            'Banner reset to default',
-            'Reset locally (Firebase error)',
-            'info'
-        );
+            await runRemoteSync(
+                Shared.saveStarBannerToFirebase(adminData.starBanner),
+                'Banner reset to default',
+                'Reset locally (Firebase error)',
+                'info'
+            );
+        });
     }
 
     // Shared CRUD + Edit Helpers for Star Tasks & Audio Tasks
@@ -199,6 +220,34 @@
             setEditId: v => { editingVideoId = v; },
             getPage: () => adminVideoPage,
             setPage: v => { adminVideoPage = v; }
+        },
+        image: {
+            dataKey: 'images',
+            idPrefix: 'img_',
+            codePrefix: 'img-',
+            titleInput: null,
+            urlInput: 'new-image-url',
+            codeInput: 'new-image-code',
+            headingEl: 'image-form-heading',
+            submitBtn: 'btn-add-image',
+            cancelBtn: 'btn-cancel-edit-image',
+            listEl: 'admin-images-list',
+            countEl: 'admin-images-count',
+            paginationEl: 'admin-images-pagination',
+            addHeading: 'Add Image Task (Steps 2-4)',
+            editHeading: 'Edit Image Task (Steps 2-4)',
+            addBtnLabel: 'Add Image Task',
+            editBtnLabel: 'Update Image Task',
+            emptyMsg: 'No image tasks yet. Add at least 3 image links & codes above.',
+            metaSuffix: 'Random Image',
+            editAttr: 'data-edit-image',
+            deleteAttr: 'data-delete-image',
+            saveRemote: t => Shared.saveImageToFirebase(t),
+            deleteRemote: id => Shared.deleteImageFromFirebase(id),
+            getEditId: () => editingImageId,
+            setEditId: v => { editingImageId = v; },
+            getPage: () => adminImagesPage,
+            setPage: v => { adminImagesPage = v; }
         }
     };
 
@@ -303,11 +352,11 @@
         resetManagedTaskForm(type);
         renderManagedTasks(type);
 
-        await runRemoteSync(
+        await withButtonLock(cfg.submitBtn, 'Saving...', () => runRemoteSync(
             cfg.saveRemote(targetItem),
             wasEdit ? 'Updated in Firebase!' : 'Saved to Firebase!',
             'Saved locally (Firebase write error)'
-        );
+        ));
     }
 
     async function deleteManagedTask(type, itemId) {
@@ -388,9 +437,11 @@
     function resetTaskEditForm() { resetManagedTaskForm('tasks'); }
     function resetAudioEditForm() { resetManagedTaskForm('audio'); }
     function resetVideoEditForm() { resetManagedTaskForm('video'); }
+    function resetImageEditForm() { resetManagedTaskForm('image'); }
     function renderAdminTasks() { renderManagedTasks('tasks'); }
     function renderAdminAudioTasks() { renderManagedTasks('audio'); }
     function renderAdminVideoTasks() { renderManagedTasks('video'); }
+    function renderAdminImages() { renderManagedTasks('image'); }
 
     // Protected Links CRUD + Edit + Eye View Counter (Supports codes like trsd-36, 235353, 235ew4)
     function generateRandomLinkCode() {
@@ -511,11 +562,11 @@
         resetLinkEditForm();
         renderAdminLinks();
 
-        await runRemoteSync(
+        await withButtonLock('btn-add-link', 'Saving...', () => runRemoteSync(
             Shared.saveLinkToFirebase(targetLink, wasEdit),
             wasEdit ? `Link updated (${code})` : `Link saved (${code})`,
             'Saved locally (Firebase write error)'
-        );
+        ));
     }
 
     async function deleteAdminLink(linkId) {
@@ -627,207 +678,55 @@
     }
 
     async function saveMonetagSettings() {
-        const zoneInput = document.getElementById('monetag-zone-input');
-        const sdkInput = document.getElementById('monetag-sdk-input');
-        const scriptInput = document.getElementById('monetag-script-input');
-        const activeInput = document.getElementById('monetag-active-input');
+        await withButtonLock('btn-save-monetag', 'Saving...', async () => {
+            const zoneInput = document.getElementById('monetag-zone-input');
+            const sdkInput = document.getElementById('monetag-sdk-input');
+            const scriptInput = document.getElementById('monetag-script-input');
+            const activeInput = document.getElementById('monetag-active-input');
 
-        const scriptCode = scriptInput ? scriptInput.value.trim() : '';
-        const parsed = parseMonetagScriptAttributes(scriptCode);
-        const zoneId = (zoneInput ? zoneInput.value.trim() : '') || parsed.zoneId;
-        const sdkFn = (sdkInput ? sdkInput.value.trim() : '') || parsed.sdkFn || (zoneId ? `show_${zoneId}` : '');
-        const active = activeInput ? activeInput.checked : true;
+            const scriptCode = scriptInput ? scriptInput.value.trim() : '';
+            const parsed = parseMonetagScriptAttributes(scriptCode);
+            const zoneId = (zoneInput ? zoneInput.value.trim() : '') || parsed.zoneId;
+            const sdkFn = (sdkInput ? sdkInput.value.trim() : '') || parsed.sdkFn || (zoneId ? `show_${zoneId}` : '');
+            const active = activeInput ? activeInput.checked : true;
 
-        if (!zoneId || !sdkFn) {
-            Shared.showToast('Enter Monetag Zone ID and SDK Function', 'error');
-            return;
-        }
+            if (!zoneId || !sdkFn) {
+                Shared.showToast('Enter Monetag Zone ID and SDK Function', 'error');
+                return;
+            }
 
-        const nextCfg = Shared.normalizeMonetagConfig({
-            zoneId,
-            sdkFn,
-            scriptCode: scriptCode || `<script src="https://libtl.com/sdk.js" data-zone="${zoneId}" data-sdk="${sdkFn}" async><\/script>`,
-            active
+            const nextCfg = Shared.normalizeMonetagConfig({
+                zoneId,
+                sdkFn,
+                scriptCode: scriptCode || `<script src="https://libtl.com/sdk.js" data-zone="${zoneId}" data-sdk="${sdkFn}" async><\/script>`,
+                active
+            });
+
+            adminData.monetag = nextCfg;
+            adminData = Shared.saveAdminDataLocal(adminData);
+            renderMonetagForm();
+
+            await runRemoteSync(
+                Shared.saveMonetagToFirebase(nextCfg),
+                'Monetag rewarded code saved!',
+                'Saved locally (Firebase write error)'
+            );
         });
-
-        adminData.monetag = nextCfg;
-        adminData = Shared.saveAdminDataLocal(adminData);
-        renderMonetagForm();
-
-        await runRemoteSync(
-            Shared.saveMonetagToFirebase(nextCfg),
-            'Monetag rewarded code saved!',
-            'Saved locally (Firebase write error)'
-        );
     }
 
     async function resetMonetagSettings() {
-        adminData.monetag = { ...Shared.DEFAULT_MONETAG_CONFIG };
-        adminData = Shared.saveAdminDataLocal(adminData);
-        renderMonetagForm();
+        await withButtonLock('btn-reset-monetag', 'Resetting...', async () => {
+            adminData.monetag = { ...Shared.DEFAULT_MONETAG_CONFIG };
+            adminData = Shared.saveAdminDataLocal(adminData);
+            renderMonetagForm();
 
-        await runRemoteSync(
-            Shared.saveMonetagToFirebase(adminData.monetag),
-            'Reset to default Monetag code',
-            'Reset locally (Firebase error)',
-            'info'
-        );
-    }
-
-    function resetImageEditForm() {
-        editingImageId = null;
-        const urlInput = document.getElementById('new-image-url');
-        const codeInput = document.getElementById('new-image-code');
-        const headingEl = document.getElementById('image-form-heading');
-        const submitBtn = document.getElementById('btn-add-image');
-        const cancelBtn = document.getElementById('btn-cancel-edit-image');
-
-        if (urlInput) urlInput.value = '';
-        if (codeInput) codeInput.value = '';
-        if (headingEl) headingEl.textContent = 'Add Image Task (Steps 2-4)';
-        if (submitBtn) submitBtn.textContent = 'Add Image Task';
-        if (cancelBtn) cancelBtn.classList.add('hidden');
-    }
-
-    function startEditAdminImage(imgId) {
-        const list = adminData.images || [];
-        const img = list.find(item => item.id === imgId);
-        if (!img) return;
-
-        editingImageId = img.id;
-        const urlInput = document.getElementById('new-image-url');
-        const codeInput = document.getElementById('new-image-code');
-        const headingEl = document.getElementById('image-form-heading');
-        const submitBtn = document.getElementById('btn-add-image');
-        const cancelBtn = document.getElementById('btn-cancel-edit-image');
-        const mainEl = document.getElementById('admin-main');
-
-        if (urlInput) urlInput.value = img.url || '';
-        if (codeInput) codeInput.value = img.code || '';
-        if (headingEl) headingEl.textContent = 'Edit Image Task (Steps 2-4)';
-        if (submitBtn) submitBtn.textContent = 'Update Image Task';
-        if (cancelBtn) cancelBtn.classList.remove('hidden');
-        if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'smooth' });
-
-        renderAdminImages();
-    }
-
-    function addOrUpdateAdminImage() {
-        const urlInput = document.getElementById('new-image-url');
-        const codeInput = document.getElementById('new-image-code');
-
-        const url = urlInput ? urlInput.value.trim() : '';
-        const code = codeInput ? codeInput.value.trim() : '';
-
-        if (!url || !code) {
-            Shared.showToast('Fill URL and Verify Code', 'error');
-            return;
-        }
-        if (!Shared.isHttpUrl(url)) {
-            Shared.showToast('URL must start with http:// or https://', 'error');
-            return;
-        }
-
-        const wasEdit = Boolean(editingImageId);
-        let targetImg = null;
-        adminData.images = adminData.images || [];
-
-        if (wasEdit) {
-            const idx = adminData.images.findIndex(item => item.id === editingImageId);
-            if (idx === -1) {
-                resetImageEditForm();
-                Shared.showToast('Image no longer exists', 'error');
-                return;
-            }
-            targetImg = {
-                ...adminData.images[idx],
-                url,
-                code,
-                updatedAt: Date.now()
-            };
-            adminData.images[idx] = targetImg;
-        } else {
-            targetImg = {
-                id: `img_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                url,
-                code,
-                createdAt: Date.now(),
-                updatedAt: Date.now()
-            };
-            adminData.images.unshift(targetImg);
-            adminImagesPage = 1;
-        }
-
-        adminData = Shared.saveAdminDataLocal(adminData);
-        resetImageEditForm();
-        renderAdminImages();
-        persistAdminSync(
-            () => Shared.saveImageToFirebase(targetImg),
-            wasEdit ? 'Updated in Firebase!' : 'Saved to Firebase!',
-            'Saved locally (Firebase write error)'
-        );
-    }
-
-    function deleteAdminImage(imgId) {
-        adminData.images = (adminData.images || []).filter(item => item.id !== imgId);
-        if (editingImageId === imgId) resetImageEditForm();
-        adminData = Shared.saveAdminDataLocal(adminData);
-        renderAdminImages();
-        persistAdminSync(
-            () => Shared.deleteImageFromFirebase(imgId),
-            'Task removed',
-            'Removed locally (Firebase delete error)'
-        );
-    }
-
-    function renderAdminImages() {
-        const listEl = document.getElementById('admin-images-list');
-        const countEl = document.getElementById('admin-images-count');
-        const paginationEl = document.getElementById('admin-images-pagination');
-        if (!listEl) return;
-
-        const images = adminData.images || [];
-        if (countEl) countEl.textContent = String(images.length);
-
-        listEl.innerHTML = '';
-        if (!images.length) {
-            listEl.innerHTML = `<div class="text-[11px] font-bold text-slate-400 text-center py-2">No image tasks yet. Add at least 3 image links &amp; codes above.</div>`;
-            if (paginationEl) paginationEl.innerHTML = '';
-            return;
-        }
-
-        const totalPages = Math.max(1, Math.ceil(images.length / Shared.ITEMS_PER_PAGE));
-        if (adminImagesPage > totalPages) adminImagesPage = totalPages;
-        const start = (adminImagesPage - 1) * Shared.ITEMS_PER_PAGE;
-        const pageItems = images.slice(start, start + Shared.ITEMS_PER_PAGE);
-
-        pageItems.forEach(item => {
-            const row = document.createElement('div');
-            const isEditing = editingImageId === item.id;
-            row.className = `glass-subcard rounded-xl p-2 flex items-center justify-between gap-2 ${isEditing ? 'admin-edit-highlight' : ''}`;
-            const safeId = Shared.escapeHtml(item.id);
-            row.innerHTML = `
-                <div class="min-w-0 flex-1 leading-tight">
-                    <div class="text-xs font-extrabold text-orange-600 truncate">${Shared.escapeHtml(item.code || '')}</div>
-                    <div class="text-[10px] font-medium text-slate-600 truncate">${Shared.escapeHtml(item.url)}</div>
-                    <div class="text-[9px] font-bold text-slate-500 mt-0.5">Random Image</div>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" data-edit-image="${safeId}" title="Edit Image" class="glass-btn glass-btn-green bg-green-600 text-white w-7 h-7 rounded-lg flex items-center justify-center">
-                        <i class="fa-solid fa-pen-to-square text-[10px]"></i>
-                    </button>
-                    <button type="button" data-delete-image="${safeId}" title="Delete Image" class="glass-btn glass-btn-tint-green bg-emerald-100 text-green-800 w-7 h-7 rounded-lg flex items-center justify-center">
-                        <i class="fa-solid fa-trash text-[10px]"></i>
-                    </button>
-                </div>
-            `;
-            listEl.appendChild(row);
+            await runRemoteSync(
+                Shared.saveMonetagToFirebase(adminData.monetag),
+                'Reset to default Monetag code',
+                'Reset locally (Firebase error)',
+                'info'
+            );
         });
-
-        Shared.renderPaginationControls(paginationEl, images.length, adminImagesPage, (newPage) => {
-            adminImagesPage = newPage;
-            renderAdminImages();
-        }, 'glass-btn-tint-green');
     }
 
     function bindEvents() {
@@ -872,6 +771,21 @@
                 renderAdminTasks();
             });
         }
+        if (tasksListEl) {
+            tasksListEl.addEventListener('click', (event) => {
+                const editBtn = event.target.closest('[data-edit-task]');
+                if (editBtn) {
+                    const taskId = editBtn.getAttribute('data-edit-task');
+                    if (taskId) startEditManagedTask('tasks', taskId);
+                    return;
+                }
+                const delBtn = event.target.closest('[data-delete-task]');
+                if (delBtn) {
+                    const taskId = delBtn.getAttribute('data-delete-task');
+                    if (taskId) deleteManagedTask('tasks', taskId);
+                }
+            });
+        }
 
         if (genAudioCodeBtn) genAudioCodeBtn.addEventListener('click', () => generateManagedTaskCode('audio'));
         if (addAudioBtn) addAudioBtn.addEventListener('click', () => addOrUpdateManagedTask('audio'));
@@ -879,6 +793,21 @@
             cancelEditAudioBtn.addEventListener('click', () => {
                 resetAudioEditForm();
                 renderAdminAudioTasks();
+            });
+        }
+        if (audioListEl) {
+            audioListEl.addEventListener('click', (event) => {
+                const editBtn = event.target.closest('[data-edit-audio]');
+                if (editBtn) {
+                    const audioId = editBtn.getAttribute('data-edit-audio');
+                    if (audioId) startEditManagedTask('audio', audioId);
+                    return;
+                }
+                const delBtn = event.target.closest('[data-delete-audio]');
+                if (delBtn) {
+                    const audioId = delBtn.getAttribute('data-delete-audio');
+                    if (audioId) deleteManagedTask('audio', audioId);
+                }
             });
         }
 
@@ -909,38 +838,6 @@
         if (saveBannerBtn) saveBannerBtn.addEventListener('click', saveStarBannerSettings);
         if (resetBannerBtn) resetBannerBtn.addEventListener('click', resetStarBannerSettings);
 
-        if (tasksListEl) {
-            tasksListEl.addEventListener('click', (event) => {
-                const editBtn = event.target.closest('[data-edit-task]');
-                if (editBtn) {
-                    const taskId = editBtn.getAttribute('data-edit-task');
-                    if (taskId) startEditManagedTask('tasks', taskId);
-                    return;
-                }
-                const delBtn = event.target.closest('[data-delete-task]');
-                if (delBtn) {
-                    const taskId = delBtn.getAttribute('data-delete-task');
-                    if (taskId) deleteManagedTask('tasks', taskId);
-                }
-            });
-        }
-
-        if (audioListEl) {
-            audioListEl.addEventListener('click', (event) => {
-                const editBtn = event.target.closest('[data-edit-audio]');
-                if (editBtn) {
-                    const audioId = editBtn.getAttribute('data-edit-audio');
-                    if (audioId) startEditManagedTask('audio', audioId);
-                    return;
-                }
-                const delBtn = event.target.closest('[data-delete-audio]');
-                if (delBtn) {
-                    const audioId = delBtn.getAttribute('data-delete-audio');
-                    if (audioId) deleteManagedTask('audio', audioId);
-                }
-            });
-        }
-
         if (genLinkCodeBtn) genLinkCodeBtn.addEventListener('click', generateRandomLinkCode);
         if (addLinkBtn) addLinkBtn.addEventListener('click', addOrUpdateAdminLink);
         if (cancelEditLinkBtn) {
@@ -949,7 +846,6 @@
                 renderAdminLinks();
             });
         }
-
         if (linksListEl) {
             linksListEl.addEventListener('click', (event) => {
                 const editBtn = event.target.closest('[data-edit-link]');
@@ -986,13 +882,8 @@
             });
         }
 
-        if (genImageCodeBtn) {
-            genImageCodeBtn.addEventListener('click', () => {
-                const input = document.getElementById('new-image-code');
-                if (input) input.value = 'img-' + Math.floor(100 + Math.random() * 900);
-            });
-        }
-        if (addImageBtn) addImageBtn.addEventListener('click', addOrUpdateAdminImage);
+        if (genImageCodeBtn) genImageCodeBtn.addEventListener('click', () => generateManagedTaskCode('image'));
+        if (addImageBtn) addImageBtn.addEventListener('click', () => addOrUpdateManagedTask('image'));
         if (cancelEditImageBtn) {
             cancelEditImageBtn.addEventListener('click', () => {
                 resetImageEditForm();
@@ -1004,26 +895,41 @@
                 const editBtn = event.target.closest('[data-edit-image]');
                 if (editBtn) {
                     const imgId = editBtn.getAttribute('data-edit-image');
-                    if (imgId) startEditAdminImage(imgId);
+                    if (imgId) startEditManagedTask('image', imgId);
                     return;
                 }
                 const delBtn = event.target.closest('[data-delete-image]');
                 if (delBtn) {
                     const imgId = delBtn.getAttribute('data-delete-image');
-                    if (imgId) deleteAdminImage(imgId);
+                    if (imgId) deleteManagedTask('image', imgId);
                 }
             });
         }
+
+        const enterMap = [
+            ['new-task-code', () => addOrUpdateManagedTask('tasks')],
+            ['new-audio-code', () => addOrUpdateManagedTask('audio')],
+            ['new-video-code', () => addOrUpdateManagedTask('video')],
+            ['new-image-code', () => addOrUpdateManagedTask('image')],
+            ['new-link-code', () => addOrUpdateAdminLink()]
+        ];
+        enterMap.forEach(([inputId, handler]) => {
+            const el = document.getElementById(inputId);
+            if (el) {
+                el.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        handler();
+                    }
+                });
+            }
+        });
     }
 
     global.addEventListener('storage', (event) => {
         if (event.key === Shared.STORAGE_KEY) {
             adminData = Shared.loadAdminDataLocal();
             renderCurrentPage();
-        }
-        if (event.key === Shared.USER_PROGRESS_KEY) {
-            userProgress = Shared.loadUserProgress();
-            Shared.updateHeaderBalances(userProgress);
         }
     });
 
@@ -1150,7 +1056,6 @@
 
     global.addEventListener('DOMContentLoaded', () => {
         bindEvents();
-        Shared.updateHeaderBalances(userProgress);
         renderCurrentPage();
 
         if (getCurrentPage() === 'dashboard' && typeof Shared.subscribeAnalyticsData === 'function') {

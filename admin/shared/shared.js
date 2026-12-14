@@ -534,17 +534,13 @@
     function normalizeImage(raw, fallbackKey) {
         if (!raw || typeof raw !== 'object') return null;
         const id = typeof raw.id === 'string' && raw.id ? raw.id : String(fallbackKey || '');
-        const title = typeof raw.title === 'string' ? raw.title.trim() : '';
         const url = typeof raw.url === 'string' ? raw.url.trim() : '';
         const code = typeof raw.code === 'string' ? raw.code.trim() : '';
-        const category = typeof raw.category === 'string' && raw.category.trim() ? raw.category.trim() : 'banner';
         if (!id || !url) return null;
         return {
             id,
-            title: title || 'Image Asset',
             url,
             code,
-            category,
             createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : 0,
             updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0
         };
@@ -899,22 +895,8 @@
         return deleteTaskNodeFromFirebase('ads', adId);
     }
 
-    async function saveImageToFirebase(imgObj) {
-        await ensureFirebaseAuth();
-        const db = initFirebase();
-        const payload = {
-            id: imgObj.id,
-            title: (imgObj.title || 'Image Asset').trim(),
-            url: imgObj.url,
-            code: (imgObj.code || '').trim(),
-            category: imgObj.category || 'banner',
-            createdAt: imgObj.createdAt || Date.now(),
-            updatedAt: Date.now()
-        };
-        if (db) {
-            await db.ref(`linkopener/images/${payload.id}`).set(payload);
-        }
-        return payload;
+    function saveImageToFirebase(imgObj) {
+        return saveTaskNodeToFirebase('images', imgObj);
     }
 
     function deleteImageFromFirebase(imgId) {
@@ -944,23 +926,45 @@
     function ensureMonetagSdkLoaded(monetagObj) {
         try {
             const doc = global.document;
-            if (!doc || !doc.head) return;
+            if (!doc || !doc.head) return null;
             const cfg = normalizeMonetagConfig(monetagObj || loadAdminDataLocal().monetag);
-            if (!cfg.active) return;
-            if (typeof global[cfg.sdkFn] === 'function') return;
+            if (!cfg.active) return null;
+            if (typeof global[cfg.sdkFn] === 'function') return Promise.resolve(true);
 
             const scriptId = `monetag-sdk-${cfg.zoneId}`;
-            if (doc.getElementById(scriptId)) return;
+            let s = doc.getElementById(scriptId);
+            if (s) {
+                if (s.dataset.loaded === '1') return Promise.resolve(true);
+                return new Promise(resolve => {
+                    const timer = setTimeout(() => resolve(false), 2500);
+                    s.addEventListener('load', () => { clearTimeout(timer); resolve(true); }, { once: true });
+                    s.addEventListener('error', () => { clearTimeout(timer); resolve(false); }, { once: true });
+                });
+            }
 
-            const s = doc.createElement('script');
+            s = doc.createElement('script');
             s.id = scriptId;
             s.src = 'https://libtl.com/sdk.js';
             s.setAttribute('data-zone', cfg.zoneId);
             s.setAttribute('data-sdk', cfg.sdkFn);
             s.async = true;
+            const loadPromise = new Promise(resolve => {
+                const timer = setTimeout(() => resolve(false), 2500);
+                s.addEventListener('load', () => {
+                    s.dataset.loaded = '1';
+                    clearTimeout(timer);
+                    resolve(true);
+                }, { once: true });
+                s.addEventListener('error', () => {
+                    clearTimeout(timer);
+                    resolve(false);
+                }, { once: true });
+            });
             doc.head.appendChild(s);
+            return loadPromise;
         } catch (err) {
             console.warn('Monetag SDK load skipped:', err);
+            return null;
         }
     }
 
@@ -969,45 +973,43 @@
         return AD_LINKS_POOL[idx];
     }
 
-    function triggerRewardedAd(onReward) {
+    async function triggerRewardedAd(onReward) {
         const local = loadAdminDataLocal();
         const monetagCfg = normalizeMonetagConfig(local.monetag);
         if (!monetagCfg.active) {
             trackAnalyticsEvent('adsWatched', 1);
             if (typeof onReward === 'function') onReward();
-            return Promise.resolve(true);
+            return true;
         }
 
-        ensureMonetagSdkLoaded(monetagCfg);
         const sdkFnName = monetagCfg.sdkFn || 'show_12450494';
+        if (typeof global[sdkFnName] !== 'function') {
+            await ensureMonetagSdkLoaded(monetagCfg);
+        }
+
         const sdkFn = typeof global[sdkFnName] === 'function'
             ? global[sdkFnName]
             : (typeof global.show_12450494 === 'function' ? global.show_12450494 : null);
 
         try {
             if (typeof sdkFn === 'function') {
-                return Promise.resolve(sdkFn()).then(() => {
-                    if (typeof global.alert === 'function') {
-                        global.alert('You have seen an ad!');
-                    }
-                    trackAnalyticsEvent('adsWatched', 1);
-                    if (typeof onReward === 'function') onReward();
-                    return true;
-                }).catch(err => {
-                    console.warn('Rewarded ad skipped/failed:', err);
-                    showToast('Ad did not complete. Please try again.', 'error');
-                    return false;
-                });
+                await Promise.resolve(sdkFn());
+                if (typeof global.alert === 'function') {
+                    global.alert('You have seen an ad!');
+                }
+                trackAnalyticsEvent('adsWatched', 1);
+                if (typeof onReward === 'function') onReward();
+                return true;
             }
         } catch (err) {
             console.warn('Rewarded ad error:', err);
-            showToast('Ad could not load. Please try again.', 'error');
-            return Promise.resolve(false);
+            showToast('Ad did not complete. Please try again.', 'error');
+            return false;
         }
 
         trackAnalyticsEvent('adsWatched', 1);
         if (typeof onReward === 'function') onReward();
-        return Promise.resolve(true);
+        return true;
     }
 
     const ANALYTICS_METRICS = [
